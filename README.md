@@ -1,10 +1,14 @@
-# AWS - Personal Training
+# Residential Lending Workflow Platform
 
-A blank Java Spring Boot starter project.
+A personal cloud-native system design and engineering project built on a Java Spring Boot starter.
 
 ## Purpose
 
-I am developing a personal demo project in this repository and maintaining a structured record of my progress. I will provide concise daily updates in [daily-development.md](daily-development.md) and document the resources informing my work in [docs/README.md](docs/README.md). This repository offers a transparent, up-to-date view of the work and progress and is available for review.
+I am developing a personal demo project in this repository and maintaining a structured record of my progress. The current phase defines scope and architecture only; it does not implement the proposed system.
+
+- [Project scope and system design](docs/system-design/README.md)
+- [Daily development log](daily-development.md)
+- [Learning resources](docs/README.md)
 
 ## Requirements
 
