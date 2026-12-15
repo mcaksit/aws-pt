@@ -42,6 +42,8 @@ Residential lending workflows combine user-facing requests, document processing,
 
 ## 4. Scope
 
+![System overview showing secured entry, business capabilities, data, events, and operations](assets/system-overview.svg)
+
 ### In scope
 
 - Applicant registration and role-based access
@@ -85,7 +87,10 @@ Residential lending workflows combine user-facing requests, document processing,
 
 ## 6. Use-Case Diagram
 
-The diagram uses a stable Mermaid flowchart so it renders in common repository viewers while preserving UML-style actor-to-use-case relationships.
+![Visual use-case map connecting applicants, reviewers, and operators to platform capabilities](assets/use-case-map.svg)
+
+<details>
+<summary>View the diagram as editable Mermaid source</summary>
 
 ```mermaid
 flowchart LR
@@ -131,6 +136,8 @@ flowchart LR
     uc8 -. includes .-> uc9
 ```
 
+</details>
+
 ## 7. Primary Use Cases
 
 ### UC-01 — Create and submit an application
@@ -166,6 +173,8 @@ flowchart LR
 - **Postconditions:** Recovery actions and outcomes are audited.
 
 ## 8. Functional Requirements
+
+![Visual requirements landscape grouping functional and quality requirements](assets/requirements-overview.svg)
 
 | ID | Requirement | Priority | Verification |
 | --- | --- | --- | --- |
@@ -234,6 +243,11 @@ The initial targets are explicit design inputs, not claims about an unimplemente
 
 ## 10. Logical Architecture
 
+The system overview above is the primary presentation diagram. The editable Mermaid model below preserves the component relationships for future architecture changes.
+
+<details>
+<summary>View the logical architecture as editable Mermaid source</summary>
+
 ```mermaid
 flowchart TB
     user[Applicant / Reviewer / Administrator]
@@ -273,6 +287,8 @@ flowchart TB
     app -. hot reads .-> cache
     app & docs & assess & review & notify --> observe
 ```
+
+</details>
 
 ### Initial deployable boundaries
 
@@ -467,6 +483,8 @@ The target design uses managed building blocks for DNS, edge filtering, identity
 AI assistance may accelerate drafts, tests, and debugging, but generated changes require human review, source verification, compilation, automated tests, and an explanation of why the solution is correct.
 
 ## 19. Incremental Delivery Roadmap
+
+![Visual combining the application lifecycle with the seven-phase delivery roadmap](assets/lifecycle-roadmap.svg)
 
 | Phase | Outcome | Primary learning focus |
 | --- | --- | --- |

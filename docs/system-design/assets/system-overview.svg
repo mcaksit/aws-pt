@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="850" viewBox="0 0 1400 850" role="img" aria-labelledby="title desc">
+  <title id="title">Residential lending platform system overview</title>
+  <desc id="desc">Applicants and reviewers use secured APIs connected to application, document, assessment, review and notification services. Services use relational storage, object storage, event queues and shared observability.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#102a43"/></linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-opacity=".22"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#60a5fa"/></marker>
+    <style>
+      .title{font:700 34px Inter,Arial,sans-serif;fill:#f8fafc}.sub{font:400 17px Inter,Arial,sans-serif;fill:#b8c7da}
+      .lane{fill:#0d2037;stroke:#264764;stroke-width:2}.card{fill:#132d49;stroke:#3b82f6;stroke-width:2;filter:url(#shadow)}
+      .event{fill:#271b4d;stroke:#a78bfa;stroke-width:2;filter:url(#shadow)}.data{fill:#103b3a;stroke:#34d399;stroke-width:2;filter:url(#shadow)}
+      .edge{fill:#382312;stroke:#fb923c;stroke-width:2;filter:url(#shadow)}.obs{fill:#3b1d35;stroke:#f472b6;stroke-width:2;filter:url(#shadow)}
+      .h{font:700 18px Inter,Arial,sans-serif;fill:#f8fafc}.t{font:400 14px Inter,Arial,sans-serif;fill:#cbd5e1}.small{font:600 12px Inter,Arial,sans-serif;fill:#93c5fd;letter-spacing:1.2px}
+      .line{stroke:#60a5fa;stroke-width:3;fill:none;marker-end:url(#arrow)}.dash{stroke:#a78bfa;stroke-width:3;fill:none;stroke-dasharray:8 7;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1400" height="850" rx="28" fill="url(#bg)"/>
+  <rect x="54" y="44" width="1292" height="92" rx="22" fill="url(#hero)" opacity=".95"/>
+  <text x="90" y="86" class="title">Residential Lending Workflow Platform</text>
+  <text x="90" y="116" class="sub">Secure entry • independent workflow services • event-driven processing • operational visibility</text>
+
+  <rect x="54" y="164" width="1292" height="168" rx="22" class="lane"/>
+  <text x="82" y="194" class="small">EXPERIENCE &amp; SECURITY</text>
+  <rect x="86" y="218" width="240" height="82" rx="16" class="card"/><text x="206" y="252" text-anchor="middle" class="h">People</text><text x="206" y="278" text-anchor="middle" class="t">Applicant • Reviewer • Operator</text>
+  <rect x="436" y="218" width="220" height="82" rx="16" class="edge"/><text x="546" y="252" text-anchor="middle" class="h">Protected Edge</text><text x="546" y="278" text-anchor="middle" class="t">Filtering • rate limits • TLS</text>
+  <rect x="766" y="218" width="220" height="82" rx="16" class="card"/><text x="876" y="252" text-anchor="middle" class="h">API Entry</text><text x="876" y="278" text-anchor="middle" class="t">Routing • validation • identity</text>
+  <rect x="1096" y="218" width="218" height="82" rx="16" class="edge"/><text x="1205" y="252" text-anchor="middle" class="h">Access Control</text><text x="1205" y="278" text-anchor="middle" class="t">Roles • short-lived tokens</text>
+  <path d="M326 259 H425" class="line"/><path d="M656 259 H755" class="line"/><path d="M1096 259 H997" class="line"/>
+
+  <rect x="54" y="356" width="1292" height="236" rx="22" class="lane"/>
+  <text x="82" y="386" class="small">BUSINESS CAPABILITIES</text>
+  <rect x="78" y="412" width="222" height="122" rx="16" class="card"/><text x="189" y="449" text-anchor="middle" class="h">Application</text><text x="189" y="477" text-anchor="middle" class="t">Drafts • submission</text><text x="189" y="499" text-anchor="middle" class="t">status • idempotency</text>
+  <rect x="328" y="412" width="222" height="122" rx="16" class="card"/><text x="439" y="449" text-anchor="middle" class="h">Documents</text><text x="439" y="477" text-anchor="middle" class="t">Upload metadata</text><text x="439" y="499" text-anchor="middle" class="t">safety • validation</text>
+  <rect x="578" y="412" width="222" height="122" rx="16" class="event"/><text x="689" y="449" text-anchor="middle" class="h">Assessment</text><text x="689" y="477" text-anchor="middle" class="t">Versioned rules</text><text x="689" y="499" text-anchor="middle" class="t">reason codes • routing</text>
+  <rect x="828" y="412" width="222" height="122" rx="16" class="card"/><text x="939" y="449" text-anchor="middle" class="h">Review</text><text x="939" y="477" text-anchor="middle" class="t">Claims • notes</text><text x="939" y="499" text-anchor="middle" class="t">recommendations</text>
+  <rect x="1078" y="412" width="222" height="122" rx="16" class="event"/><text x="1189" y="449" text-anchor="middle" class="h">Notification</text><text x="1189" y="477" text-anchor="middle" class="t">Templates • delivery</text><text x="1189" y="499" text-anchor="middle" class="t">attempt history</text>
+  <path d="M300 473 H317" class="dash"/><path d="M550 473 H567" class="dash"/><path d="M800 473 H817" class="dash"/><path d="M1050 473 H1067" class="dash"/>
+  <path d="M876 300 V345 H189 V402" class="line"/>
+
+  <rect x="54" y="616" width="1292" height="178" rx="22" class="lane"/>
+  <text x="82" y="646" class="small">DATA, EVENTS &amp; OPERATIONS</text>
+  <rect x="86" y="671" width="260" height="84" rx="16" class="data"/><text x="216" y="706" text-anchor="middle" class="h">Relational Data</text><text x="216" y="732" text-anchor="middle" class="t">Transactions • versions • audit</text>
+  <rect x="382" y="671" width="260" height="84" rx="16" class="data"/><text x="512" y="706" text-anchor="middle" class="h">Object Storage</text><text x="512" y="732" text-anchor="middle" class="t">Encrypted synthetic documents</text>
+  <rect x="678" y="671" width="260" height="84" rx="16" class="event"/><text x="808" y="706" text-anchor="middle" class="h">Events &amp; DLQ</text><text x="808" y="732" text-anchor="middle" class="t">Outbox • retries • replay</text>
+  <rect x="974" y="671" width="326" height="84" rx="16" class="obs"/><text x="1137" y="706" text-anchor="middle" class="h">Operational Visibility</text><text x="1137" y="732" text-anchor="middle" class="t">Logs • metrics • traces • alerts</text>
+  <path d="M189 534 V660" class="line"/><path d="M439 534 V660" class="line"/><path d="M689 534 V660 H808" class="dash"/><path d="M939 534 V605 H808 V660" class="dash"/><path d="M1189 534 V605 H808 V660" class="dash"/>
+  <text x="700" y="824" text-anchor="middle" class="t">Local ACID transactions • eventual consistency across capabilities • correlation from request to event</text>
+</svg>

@@ -19,6 +19,7 @@
 - Recorded project risks, design trade-offs, open architecture decisions, and the definition of done for the scope phase.
 - Added a dated learning-resource catalog based on primary standards and official technical documentation.
 - Performed documentation checks for whitespace errors, balanced diagram blocks, and restricted names; no issues were found.
+- Added four repository-native visual assets for the system overview, actor/use-case map, requirements landscape, and combined lifecycle/delivery roadmap; retained Mermaid sources as collapsible editable models.
 
 ### Next Steps
 
