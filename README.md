@@ -1,6 +1,6 @@
-# Residential Lending Workflow Platform
+# Home Service Request Platform
 
-A personal cloud-native system design and engineering project built on a Java Spring Boot starter.
+A personal cloud-native system-design and engineering project for creating, assigning, scheduling, and tracking home repair requests.
 
 ## Purpose
 
