@@ -107,6 +107,20 @@ public class ServiceRequest {
     }
 
     /**
+     * Marks an open request as owned after the assignment module wins the claim operation.
+     */
+    public void markAssigned() {
+        transitionFrom(ServiceRequestStatus.OPEN, ServiceRequestStatus.ASSIGNED);
+    }
+
+    /**
+     * Returns an assigned request to the open pool when its professional releases it.
+     */
+    public void reopenAfterRelease() {
+        transitionFrom(ServiceRequestStatus.ASSIGNED, ServiceRequestStatus.OPEN);
+    }
+
+    /**
      * Cancels a request while cancellation is still safe for the initial implementation.
      */
     public void cancel() {

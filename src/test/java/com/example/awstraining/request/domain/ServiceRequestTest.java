@@ -60,6 +60,27 @@ class ServiceRequestTest {
         assertThat(request.getStatus()).isEqualTo(ServiceRequestStatus.CANCELLED);
     }
 
+    @Test
+    void shouldMoveFromOpenToAssignedAndBackToOpen() {
+        ServiceRequest request = newDraft();
+        request.submit();
+
+        request.markAssigned();
+        assertThat(request.getStatus()).isEqualTo(ServiceRequestStatus.ASSIGNED);
+
+        request.reopenAfterRelease();
+        assertThat(request.getStatus()).isEqualTo(ServiceRequestStatus.OPEN);
+    }
+
+    @Test
+    void shouldRejectAssigningADraftRequest() {
+        ServiceRequest request = newDraft();
+
+        assertThatThrownBy(request::markAssigned)
+                .isInstanceOf(InvalidRequestTransitionException.class)
+                .hasMessage("Cannot move service request from DRAFT to ASSIGNED");
+    }
+
     private static ServiceRequest newDraft() {
         return ServiceRequest.draft(
                 UUID.randomUUID(),
