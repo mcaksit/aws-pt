@@ -113,3 +113,90 @@
 - Create architecture decision records for the modular deployment model, messaging topology, workflow coordination, identity, and observability stack.
 - Convert the functional requirements and primary use cases into a prioritized implementation backlog with acceptance criteria.
 - Begin Phase 1 with domain modeling, application-state transitions, validation, exception handling, and focused unit tests.
+
+## 2026-12-16
+
+### Before Afternoon Training — System Design Study
+
+- Continued studying the system-design README prepared on the previous day for the Home Service Request Platform.
+- Reviewed the problem statement, actors, functional and non-functional requirements, use cases, request lifecycle, logical architecture, and key data model.
+- Revisited why the project starts as a modular monolith, how its module boundaries are defined, and when a future microservice extraction could be justified.
+- Studied the reasoning behind the REST endpoints, domain events, transaction boundaries, failure-handling decisions, cloud deployment model, observability plan, and verification strategy.
+- Focused on being able to explain the design decisions and their real-life examples before beginning implementation.
+- No application source code, configuration, or system-design files were modified during this study period.
+
+### Afternoon Training — AWS Cloud, Deployment and Production Best Practices
+
+- Attended the scheduled afternoon technical training session and worked through scenario-based AWS and production-readiness topics.
+- Reviewed AWS pricing models, pay-as-you-go costs, provisioned capacity, idle-resource costs, and practical cost-optimization decisions.
+- Studied VPC networking, public and private subnets, EC2-to-RDS connectivity, security groups, network ACLs, and service-to-service network security.
+- Reviewed application configuration and secret management with environment variables, Parameter Store, Secrets Manager, and ECS task and execution roles.
+- Examined database-credential rotation, encryption-key rotation, HikariCP pool sizing, soft eviction, connection leaks, and pool-exhaustion scenarios.
+- Reviewed container delivery pipelines using source control, build automation, image registries, deployment services, ECS, and workflow orchestration.
+- Studied database schema versioning, migration validation, backward-compatible changes, the expand-and-contract pattern, blue/green deployment, and zero-downtime releases.
+- Reviewed distributed caching with cache-aside, fallback behavior, replication, Multi-AZ deployment, and automatic failover.
+- Worked through production-troubleshooting scenarios involving failed deployments, incorrect configuration, IAM permissions, network reachability, health checks, logs, audit trails, and resource exhaustion.
+- No application source code, configuration, or system-design files were changed; this entry only records the day's study and training activities.
+
+### Afternoon Training Resources
+
+#### 1. AWS Pricing Models and Cost Optimization
+
+- [How AWS Pricing Works](https://docs.aws.amazon.com/whitepapers/latest/how-aws-pricing-works/welcome.html)
+- [AWS Pricing Calculator](https://calculator.aws/)
+- [AWS Cost Optimization Pillar](https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/welcome.html)
+
+#### 2. AWS Networking, Service Communication and Network Security
+
+- [Connect EC2 to an RDS Database](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/tutorial-connect-ec2-instance-to-rds-database.html)
+- [Configure Security Groups for EC2 and RDS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/tutorial-ec2-rds-option3.html)
+- [Control Subnet Traffic with Network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)
+
+#### 3. Application Configuration, Secrets Management and ECS IAM Roles
+
+- [ECS Secrets Management Best Practices](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-secrets-management.html)
+- [Injecting Secrets into ECS Tasks](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/specifying-sensitive-data-tutorial.html)
+- [Best Practices for IAM Roles in ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-iam-roles.html)
+- [Integrate AWS Secrets Manager in Spring Boot](https://www.baeldung.com/spring-boot-integrate-aws-secrets-manager)
+
+#### 4. Credential Rotation and HikariCP Connection Pool Management
+
+- [Automatic Database Credential Rotation](https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_turn-on-for-db.html)
+- [AWS KMS Key Rotation](https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html)
+- [HikariCP JMX Monitoring and Soft Eviction](https://github.com/brettwooldridge/HikariCP/wiki/MBean-(JMX)-Monitoring-and-Management)
+- [HikariCP Pool Sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
+- [Spring Boot Actuator Connection Pool Metrics](https://docs.spring.io/spring-boot/reference/actuator/metrics.html#actuator.metrics.supported.jdbc)
+
+#### 5. AWS CI/CD Pipelines and Workflow Orchestration
+
+- [End-to-End ECS Deployment Pipeline](https://docs.aws.amazon.com/codepipeline/latest/userguide/ecs-cd-pipeline.html)
+- [Continuous Delivery for Containers with CodePipeline and ECS](https://aws.amazon.com/blogs/compute/set-up-a-continuous-delivery-pipeline-for-containers-using-aws-codepipeline-and-amazon-ecs/)
+- [AWS Step Functions Getting Started](https://docs.aws.amazon.com/step-functions/latest/dg/getting-started.html)
+
+#### 6. Database Schema Versioning and Zero-Downtime Deployment
+
+- [Getting Started with Flyway](https://documentation.red-gate.com/flyway/getting-started-with-flyway)
+- [Flyway Validate Command](https://www.red-gate.com/hub/product-learning/flyway/flyways-validate-command-explained-simply/)
+- [Parallel Change](https://martinfowler.com/bliki/ParallelChange.html)
+- [Spring Boot Database Migration with Flyway and Liquibase](https://docs.spring.io/spring-boot/how-to/data-initialization.html)
+- [Amazon RDS Blue/Green Deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments.html)
+
+#### 7. Distributed Caching, Replication and Fault Tolerance
+
+- [Caching Challenges and Strategies](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)
+- [ElastiCache Multi-AZ and Automatic Failover](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html)
+- [Cache-Aside Pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside)
+
+#### 8. AWS Deployment and Production Troubleshooting
+
+- [Troubleshoot Failed ECS Deployments](https://repost.aws/knowledge-center/ecs-troubleshoot-failed-deployments)
+- [Troubleshoot ECS Environment Variable Issues](https://repost.aws/knowledge-center/ecs-task-environment-variables)
+- [Monitor ECS with CloudWatch Logs](https://repost.aws/knowledge-center/ecs-cloudwatch-logs-monitor)
+- [VPC Reachability Analyzer](https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html)
+- [Analyze CloudTrail Logs with CloudWatch Logs Insights](https://repost.aws/knowledge-center/cloudwatch-logs-analyze)
+
+### Next Steps
+
+- Record the 2026-12-17 training activities as a separate daily entry.
+- Convert the approved system design into a prioritized development backlog with acceptance criteria.
+- Begin implementation from the domain model and lifecycle rules after the backlog is reviewed.
