@@ -25,6 +25,7 @@ class AssignmentTest {
         assertThat(assignment.getRequestId()).isEqualTo(requestId);
         assertThat(assignment.getProfessionalId()).isEqualTo(professionalId);
         assertThat(assignment.getStatus()).isEqualTo(AssignmentStatus.ACTIVE);
+        assertThat(assignment.isActive()).isTrue();
         assertThat(assignment.getClaimedAt()).isNotNull();
     }
 
@@ -35,6 +36,7 @@ class AssignmentTest {
         assignment.release();
 
         assertThat(assignment.getStatus()).isEqualTo(AssignmentStatus.RELEASED);
+        assertThat(assignment.isActive()).isFalse();
         assertThat(assignment.getReleasedAt()).isNotNull();
     }
 

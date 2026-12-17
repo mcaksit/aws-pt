@@ -36,6 +36,11 @@ public class Assignment {
     @Column(nullable = false, updatable = false)
     private UUID requestId;
 
+    // This value exists only while the assignment is active. The unique database constraint
+    // rejects a second active owner, while released history rows keep NULL and remain valid.
+    @Column(name = "active_request_id", unique = true)
+    private UUID activeRequestId;
+
     @NotNull
     @Column(nullable = false, updatable = false)
     private UUID professionalId;
@@ -61,6 +66,7 @@ public class Assignment {
 
     private Assignment(UUID requestId, UUID professionalId) {
         this.requestId = Objects.requireNonNull(requestId, "requestId must not be null");
+        this.activeRequestId = requestId;
         this.professionalId = Objects.requireNonNull(professionalId, "professionalId must not be null");
         this.status = AssignmentStatus.ACTIVE;
         this.claimedAt = Instant.now();
@@ -81,6 +87,7 @@ public class Assignment {
             throw new AssignmentAlreadyReleasedException();
         }
         this.status = AssignmentStatus.RELEASED;
+        this.activeRequestId = null;
         this.releasedAt = Instant.now();
     }
 
@@ -94,6 +101,10 @@ public class Assignment {
 
     public UUID getProfessionalId() {
         return professionalId;
+    }
+
+    public boolean isActive() {
+        return activeRequestId != null;
     }
 
     public AssignmentStatus getStatus() {
