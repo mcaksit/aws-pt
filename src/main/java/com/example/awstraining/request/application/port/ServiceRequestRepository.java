@@ -15,4 +15,6 @@ import java.util.UUID;
 public interface ServiceRequestRepository {
 
     Optional<ServiceRequest> findById(UUID requestId);
+
+    ServiceRequest save(ServiceRequest request);
 }

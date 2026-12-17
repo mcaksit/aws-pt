@@ -26,4 +26,9 @@ public class JpaServiceRequestRepositoryAdapter implements ServiceRequestReposit
     public Optional<ServiceRequest> findById(UUID requestId) {
         return repository.findById(requestId);
     }
+
+    @Override
+    public ServiceRequest save(ServiceRequest request) {
+        return repository.save(request);
+    }
 }
