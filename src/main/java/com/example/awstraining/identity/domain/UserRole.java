@@ -8,7 +8,13 @@ package com.example.awstraining.identity.domain;
  * @since 2026-12-17
  */
 public enum UserRole {
+
+    /** A resident who creates and follows home-service requests. */
     CUSTOMER,
+
+    /** A qualified worker who discovers, claims, schedules, and completes requests. */
     SERVICE_PROFESSIONAL,
+
+    /** A restricted support role that investigates and recovers operational problems. */
     OPERATIONS_ADMIN
 }

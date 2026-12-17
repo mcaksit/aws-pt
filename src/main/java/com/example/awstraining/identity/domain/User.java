@@ -86,6 +86,11 @@ public class User {
         this.active = true;
     }
 
+    /**
+     * Initializes audit timestamps immediately before JPA issues the first SQL INSERT.
+     * {@link PrePersist} keeps creation metadata consistent even when persistence happens
+     * later than object construction and avoids repeating timestamp code in every factory.
+     */
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
@@ -93,6 +98,11 @@ public class User {
         this.updatedAt = now;
     }
 
+    /**
+     * Refreshes the modification timestamp immediately before JPA issues an SQL UPDATE.
+     * {@link PreUpdate} centralizes technical audit metadata instead of requiring every
+     * business method, such as rename or deactivate, to remember this responsibility.
+     */
     @PreUpdate
     void onUpdate() {
         this.updatedAt = Instant.now();

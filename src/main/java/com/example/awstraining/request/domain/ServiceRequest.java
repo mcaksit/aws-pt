@@ -39,6 +39,8 @@ public class ServiceRequest {
     @Column(nullable = false, updatable = false)
     private UUID customerId;
 
+    // STRING storage keeps database values readable and avoids ordinal corruption
+    // when enum constants are reordered or a new category is inserted later.
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
@@ -54,6 +56,7 @@ public class ServiceRequest {
     @Column(nullable = false, length = 120)
     private String area;
 
+    // Persist the lifecycle name rather than its numeric position for the same stability reason.
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
@@ -120,6 +123,11 @@ public class ServiceRequest {
         this.status = target;
     }
 
+    /**
+     * Initializes technical audit timestamps immediately before the first database INSERT.
+     * {@link PrePersist} is used for persistence metadata only; business timestamps such as
+     * {@code submittedAt} are set by the business action that actually caused them.
+     */
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
@@ -127,6 +135,11 @@ public class ServiceRequest {
         this.updatedAt = now;
     }
 
+    /**
+     * Updates technical modification metadata immediately before JPA sends an SQL UPDATE.
+     * {@link PreUpdate} prevents lifecycle methods from duplicating timestamp maintenance,
+     * while {@link Version} independently protects the row from lost concurrent updates.
+     */
     @PreUpdate
     void onUpdate() {
         this.updatedAt = Instant.now();
