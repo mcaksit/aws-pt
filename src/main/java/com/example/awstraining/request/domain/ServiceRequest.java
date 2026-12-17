@@ -1,0 +1,181 @@
+package com.example.awstraining.request.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Aggregate root for a customer's home-service request and its controlled lifecycle.
+ * The entity owns request-level invariants so they cannot be bypassed by a controller.
+ *
+ * @author Mehmet Aksit
+ * @since 2026-12-17
+ */
+@Entity
+@Table(name = "service_requests")
+public class ServiceRequest {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    // Store the identity reference, not an ORM relationship, to keep module ownership explicit.
+    @NotNull
+    @Column(nullable = false, updatable = false)
+    private UUID customerId;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private ServiceCategory category;
+
+    @NotBlank
+    @Size(max = 2_000)
+    @Column(nullable = false, length = 2_000)
+    private String description;
+
+    @NotBlank
+    @Size(max = 120)
+    @Column(nullable = false, length = 120)
+    private String area;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private ServiceRequestStatus status;
+
+    // Optimistic locking prevents one user from silently overwriting another user's update.
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(nullable = false)
+    private Instant updatedAt;
+
+    private Instant submittedAt;
+
+    /** Required by JPA. Application code should use {@link #draft(UUID, ServiceCategory, String, String)}. */
+    protected ServiceRequest() {
+    }
+
+    private ServiceRequest(UUID customerId, ServiceCategory category, String description, String area) {
+        this.customerId = Objects.requireNonNull(customerId, "customerId must not be null");
+        this.category = Objects.requireNonNull(category, "category must not be null");
+        this.description = requireText(description, "description");
+        this.area = requireText(area, "area");
+        this.status = ServiceRequestStatus.DRAFT;
+    }
+
+    /**
+     * Starts a request as a draft so the customer can review it before publication.
+     */
+    public static ServiceRequest draft(
+            UUID customerId,
+            ServiceCategory category,
+            String description,
+            String area) {
+        return new ServiceRequest(customerId, category, description, area);
+    }
+
+    /**
+     * Publishes a draft so eligible service professionals can discover it.
+     */
+    public void submit() {
+        transitionFrom(ServiceRequestStatus.DRAFT, ServiceRequestStatus.OPEN);
+        this.submittedAt = Instant.now();
+    }
+
+    /**
+     * Cancels a request while cancellation is still safe for the initial implementation.
+     */
+    public void cancel() {
+        if (status != ServiceRequestStatus.DRAFT && status != ServiceRequestStatus.OPEN) {
+            throw new InvalidRequestTransitionException(status, ServiceRequestStatus.CANCELLED);
+        }
+        this.status = ServiceRequestStatus.CANCELLED;
+    }
+
+    private void transitionFrom(ServiceRequestStatus expected, ServiceRequestStatus target) {
+        if (status != expected) {
+            throw new InvalidRequestTransitionException(status, target);
+        }
+        this.status = target;
+    }
+
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.updatedAt = Instant.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getCustomerId() {
+        return customerId;
+    }
+
+    public ServiceCategory getCategory() {
+        return category;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public String getArea() {
+        return area;
+    }
+
+    public ServiceRequestStatus getStatus() {
+        return status;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public Instant getSubmittedAt() {
+        return submittedAt;
+    }
+
+    private static String requireText(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank");
+        }
+        return value.trim();
+    }
+}
