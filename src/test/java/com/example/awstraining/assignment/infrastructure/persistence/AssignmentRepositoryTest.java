@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AssignmentRepositoryTest {
 
     @Autowired
-    private AssignmentRepository repository;
+    private SpringDataAssignmentRepository repository;
 
     @Test
     void shouldRejectTwoActiveAssignmentsForTheSameRequest() {
