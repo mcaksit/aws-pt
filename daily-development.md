@@ -200,3 +200,99 @@
 - Record the 2026-12-17 training activities as a separate daily entry.
 - Convert the approved system design into a prioritized development backlog with acceptance criteria.
 - Begin implementation from the domain model and lifecycle rules after the backlog is reviewed.
+
+## 2026-12-17
+
+### Before Afternoon Training — Initial Project Implementation
+
+- Started implementation from the approved system design while keeping the modular-monolith-first approach.
+- Added the Spring Data JPA and Bean Validation foundations and configured an in-memory H2 database for local development only.
+- Established a consistent code-documentation standard using class descriptions, `@author Mehmet Aksit`, `@since 2026-12-17`, and comments that explain design reasons rather than restating the code.
+- Created the initial identity model with `User` and `UserRole`, keeping authentication credentials outside the business database.
+- Created the `ServiceRequest` aggregate with service categories, an explicit lifecycle, controlled state transitions, technical timestamps, and optimistic locking.
+- Documented why JPA lifecycle callbacks such as `@PrePersist` and `@PreUpdate` are used and explained the real-life meaning of enum values.
+- Created the `Assignment` domain model so claim and release history is preserved instead of overwriting one professional field on the request.
+- Added a database-level safeguard that permits only one active assignment for a service request while retaining released assignment history.
+- Introduced repository ports and JPA adapters so application logic depends on abstractions rather than directly on Spring Data infrastructure.
+- Implemented the transactional request-claim use case: an open request becomes assigned and its assignment record is stored in the same transaction.
+- Added explicit not-found and not-available failures, including the concurrent case where two professionals attempt to claim the same request.
+- Added domain, application, and persistence tests covering lifecycle rules, assignment behavior, orchestration, and the single-active-assignment constraint.
+- Kept each infrastructure, domain, documentation, refactoring, and use-case change in a separate focused commit.
+- Tests were written but could not be executed in the current environment because neither Maven nor Maven Wrapper was available.
+- REST controllers, Swagger/OpenAPI, scheduling, notifications, and other modules were intentionally left outside today's implementation scope.
+
+### Afternoon Training — Java Backend Engineering, Spring Boot Internals and Production System Design
+
+- Attended the scheduled afternoon training session and worked through scenario-based Java backend and production-system topics.
+- Reviewed live-coding problem-solving patterns including arrays, hash maps, two pointers, sliding windows, binary search, stacks, queues, trees, graphs, dynamic programming, and Big O analysis.
+- Studied Spring internals including the IoC container, dependency injection, bean lifecycle, `ApplicationContext`, component scanning, auto-configuration, AOP proxies, and application startup.
+- Reviewed production troubleshooting through root-cause analysis, distributed tracing, centralized logging, metrics, thread dumps, latency investigation, memory leaks, CPU utilization, and cascading failures.
+- Examined race conditions, lost updates, deadlocks, transaction isolation and propagation, optimistic and pessimistic locking, distributed coordination, sagas, and idempotency.
+- Studied Spring Security internals including the security filter chain, authentication manager and providers, user details, security context, authorization, JWT, OAuth 2.0, and role-based access control.
+- Reviewed large-scale and batch-processing options using chunking, partitioning, parallel processing, backpressure, AWS Batch, object storage, serverless functions, workflow orchestration, and managed ETL services.
+- Examined connection-pool sizing, pool exhaustion, connection leaks, timeout configuration, slow queries, database connection limits, metrics, and managed database proxy options.
+- Connected the concurrency and transaction topics to the morning implementation of optimistic locking, a single active assignment, and the transactional request-claim use case.
+
+### Afternoon Training Resources
+
+#### 1. Live Coding, Data Structures and Algorithms
+
+- [NeetCode 150](https://neetcode.io/practice/practice/neetcode-150)
+- [LeetCode Top Interview 150](https://leetcode.com/studyplan/top-interview-150/)
+- [Tech Interview Handbook Coding Interview Study Plan](https://www.techinterviewhandbook.org/coding-interview-study-plan/)
+
+#### 2. Spring Boot Internals and Spring Framework Architecture
+
+- [SpringApplication and Startup Lifecycle](https://docs.spring.io/spring-boot/reference/features/spring-application.html)
+- [Custom Auto-Configuration in Spring Boot](https://www.baeldung.com/spring-boot-custom-auto-configuration)
+- [Introduction to the Spring IoC Container](https://www.baeldung.com/inversion-control-and-dependency-injection-in-spring)
+- [Spring Bean Lifecycle](https://www.baeldung.com/spring-bean-lifecycle)
+
+#### 3. Microservices Production Troubleshooting and Observability
+
+- [Google SRE Effective Troubleshooting](https://sre.google/sre-book/effective-troubleshooting/)
+- [OpenTelemetry Java Getting Started](https://opentelemetry.io/docs/languages/java/getting-started/)
+- [Spring Boot Production-Ready Actuator Features](https://docs.spring.io/spring-boot/reference/actuator/index.html)
+- [Google SRE Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/)
+
+#### 4. Concurrency Control and Distributed Transactions
+
+- [Spring Transaction Propagation and Isolation](https://www.baeldung.com/spring-transactional-propagation-isolation)
+- [Optimistic Locking in JPA](https://www.baeldung.com/jpa-optimistic-locking)
+- [Pessimistic Locking in JPA](https://www.baeldung.com/jpa-pessimistic-locking)
+- [AWS Saga Orchestration and Semantic Locking](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html)
+- [Idempotent Consumer Pattern](https://microservices.io/patterns/communication-style/idempotent-consumer.html)
+
+#### 5. Spring Security Internals, Authentication and Authorization
+
+- [Spring Security Filter Chain Architecture](https://docs.spring.io/spring-security/reference/servlet/architecture.html)
+- [Spring Security Authentication Architecture](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)
+- [Spring Security Request Authorization](https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html)
+- [JWT Authentication and Authority Mapping](https://www.baeldung.com/spring-security-map-authorities-jwt)
+
+#### 6. Large-Scale Data Processing and Batch Processing on AWS
+
+- [Processing Large-Scale CSV Data with Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/tutorial-map-distributed.html)
+- [Large-Scale Processing with Limited Downstream Capacity](https://aws.amazon.com/blogs/publicsector/efficient-large-scale-serverless-data-processing-for-slow-downstream-systems/)
+- [AWS Batch and Fargate Getting Started](https://docs.aws.amazon.com/batch/latest/userguide/getting-started-fargate.html)
+- [ETL Pipelines with Step Functions and AWS Glue](https://aws.amazon.com/blogs/big-data/build-efficient-etl-pipelines-with-aws-step-functions-distributed-map-and-redrive-feature/)
+- [Spring Batch Scaling and Parallel Processing](https://docs.spring.io/spring-batch/reference/scalability.html)
+
+#### 7. Database Connection Pool Management and Troubleshooting
+
+- [Troubleshooting Connection Pool Exhaustion in Spring Boot](https://builder.aws.com/content/3KJgaElEHQNfjNyolZ9ZDwr8XaR/the-database-was-healthy-the-application-ran-out-of-connections)
+- [HikariCP Pool Sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
+- [HikariCP FAQ and Troubleshooting](https://github.com/brettwooldridge/HikariCP/wiki/FAQ)
+- [Spring Boot DataSource and HikariCP Metrics](https://docs.spring.io/spring-boot/reference/actuator/metrics.html#actuator.metrics.supported.jdbc)
+- [Troubleshooting Amazon RDS Connection Issues](https://repost.aws/knowledge-center/rds-cannot-connect)
+
+### Plan for 2026-12-18
+
+- Add Maven Wrapper or provide a usable Maven runtime, then execute the complete test suite before extending the application.
+- Fix any compilation, mapping, or test issues discovered by the first full build.
+- Add the first REST adapter for claiming a service request without exposing JPA entities directly.
+- Define request and response DTOs with input validation and clear API examples.
+- Map application failures to consistent HTTP responses, including `404 Not Found`, `409 Conflict`, and validation errors.
+- Add OpenAPI documentation and Swagger UI after the first endpoint exists, so the generated documentation demonstrates a real workflow.
+- Add controller and integration tests for the successful claim, unknown request, invalid state, and concurrent-claim responses.
+- Keep the next implementation increment limited to the claim API; scheduling, attachment processing, and notifications remain later phases.
