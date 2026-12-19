@@ -3,6 +3,9 @@ package com.example.awstraining.request.infrastructure.web;
 import com.example.awstraining.request.application.CreateServiceRequestService;
 import com.example.awstraining.request.application.GetServiceRequestService;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
+import com.example.awstraining.request.application.OpenServiceRequestPage;
+import com.example.awstraining.request.application.OpenServiceRequestSummary;
+import com.example.awstraining.request.application.SearchOpenServiceRequestsService;
 import com.example.awstraining.request.application.StaleServiceRequestVersionException;
 import com.example.awstraining.request.application.SubmitServiceRequestService;
 import com.example.awstraining.request.application.UpdateServiceRequestService;
@@ -20,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -56,6 +60,9 @@ class ServiceRequestControllerTest {
 
     @MockitoBean
     private SubmitServiceRequestService submitService;
+
+    @MockitoBean
+    private SearchOpenServiceRequestsService searchService;
 
     @Test
     void shouldCreateADraftAndReturnItsLocation() throws Exception {
@@ -200,6 +207,32 @@ class ServiceRequestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.submittedAt").value("2026-12-19T15:00:00Z"));
+    }
+
+    @Test
+    void shouldReturnARedactedPageOfOpenWork() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        when(searchService.search(ServiceCategory.PLUMBING, 0, 20))
+                .thenReturn(new OpenServiceRequestPage(
+                        List.of(new OpenServiceRequestSummary(
+                                requestId,
+                                ServiceCategory.PLUMBING,
+                                "North Phoenix",
+                                Instant.parse("2026-12-19T16:00:00Z"))),
+                        0,
+                        20,
+                        1,
+                        1));
+
+        mockMvc.perform(get("/v1/service-requests")
+                        .queryParam("category", "PLUMBING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].requestId").value(requestId.toString()))
+                .andExpect(jsonPath("$.items[0].category").value("PLUMBING"))
+                .andExpect(jsonPath("$.items[0].area").value("North Phoenix"))
+                .andExpect(jsonPath("$.items[0].customerId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].description").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     private static String validBody(UUID customerId) {

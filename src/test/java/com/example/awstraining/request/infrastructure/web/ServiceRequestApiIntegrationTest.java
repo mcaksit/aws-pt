@@ -71,7 +71,9 @@ class ServiceRequestApiIntegrationTest {
                 .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}'].patch.summary")
                         .value("Edit a service-request draft"))
                 .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}/submission'].post.summary")
-                        .value("Submit a service-request draft"));
+                        .value("Submit a service-request draft"))
+                .andExpect(jsonPath("$.paths['/v1/service-requests'].get.summary")
+                        .value("Search open service requests"));
     }
 
     @Test
@@ -138,5 +140,44 @@ class ServiceRequestApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value("OPEN"));
 
         assertEquals(ServiceRequestStatus.OPEN, repository.findById(saved.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void shouldSearchOnlyOpenRequestsInTheRequestedCategory() throws Exception {
+        repository.deleteAll();
+        ServiceRequest openPlumbing = ServiceRequest.draft(
+                UUID.randomUUID(), ServiceCategory.PLUMBING, "The tap is leaking.", "Tempe");
+        openPlumbing.submit();
+        repository.save(openPlumbing);
+
+        ServiceRequest draftPlumbing = ServiceRequest.draft(
+                UUID.randomUUID(), ServiceCategory.PLUMBING, "A pipe is noisy.", "Mesa");
+        repository.save(draftPlumbing);
+
+        ServiceRequest openHeating = ServiceRequest.draft(
+                UUID.randomUUID(), ServiceCategory.HEATING, "The heater stopped.", "Phoenix");
+        openHeating.submit();
+        repository.saveAndFlush(openHeating);
+
+        mockMvc.perform(get("/v1/service-requests")
+                        .queryParam("category", "PLUMBING")
+                        .queryParam("page", "0")
+                        .queryParam("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].requestId").value(openPlumbing.getId().toString()))
+                .andExpect(jsonPath("$.items[0].category").value("PLUMBING"))
+                .andExpect(jsonPath("$.items[0].customerId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].description").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void shouldRejectAnUnboundedSearchPage() throws Exception {
+        mockMvc.perform(get("/v1/service-requests")
+                        .queryParam("category", "PLUMBING")
+                        .queryParam("size", "500"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SEARCH_CRITERIA"));
     }
 }

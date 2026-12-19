@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -27,7 +28,11 @@ import java.util.UUID;
  * @since 2026-12-17
  */
 @Entity
-@Table(name = "service_requests")
+@Table(
+        name = "service_requests",
+        indexes = @Index(
+                name = "idx_service_requests_status_category_created",
+                columnList = "status, category, created_at"))
 public class ServiceRequest {
 
     @Id

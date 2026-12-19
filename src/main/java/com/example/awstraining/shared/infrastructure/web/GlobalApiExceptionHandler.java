@@ -2,6 +2,7 @@ package com.example.awstraining.shared.infrastructure.web;
 
 import com.example.awstraining.assignment.application.ServiceRequestNotAvailableException;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
+import com.example.awstraining.request.application.InvalidSearchCriteriaException;
 import com.example.awstraining.request.application.StaleServiceRequestVersionException;
 import com.example.awstraining.request.domain.DraftModificationNotAllowedException;
 import com.example.awstraining.request.domain.InvalidRequestTransitionException;
@@ -116,6 +117,18 @@ public class GlobalApiExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 "INVALID_REQUEST",
                 "The request contains malformed or invalid values",
+                List.of(),
+                request);
+    }
+
+    @ExceptionHandler(InvalidSearchCriteriaException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidSearchCriteria(
+            InvalidSearchCriteriaException exception,
+            HttpServletRequest request) {
+        return response(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_SEARCH_CRITERIA",
+                exception.getMessage(),
                 List.of(),
                 request);
     }

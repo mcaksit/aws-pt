@@ -3,6 +3,7 @@ package com.example.awstraining.request.infrastructure.web;
 import com.example.awstraining.request.application.CreateServiceRequestCommand;
 import com.example.awstraining.request.application.CreateServiceRequestService;
 import com.example.awstraining.request.application.GetServiceRequestService;
+import com.example.awstraining.request.application.SearchOpenServiceRequestsService;
 import com.example.awstraining.request.application.SubmitServiceRequestService;
 import com.example.awstraining.request.application.UpdateServiceRequestCommand;
 import com.example.awstraining.request.application.UpdateServiceRequestService;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -43,16 +45,19 @@ public class ServiceRequestController {
     private final GetServiceRequestService getService;
     private final UpdateServiceRequestService updateService;
     private final SubmitServiceRequestService submitService;
+    private final SearchOpenServiceRequestsService searchService;
 
     public ServiceRequestController(
             CreateServiceRequestService createService,
             GetServiceRequestService getService,
             UpdateServiceRequestService updateService,
-            SubmitServiceRequestService submitService) {
+            SubmitServiceRequestService submitService,
+            SearchOpenServiceRequestsService searchService) {
         this.createService = createService;
         this.getService = getService;
         this.updateService = updateService;
         this.submitService = submitService;
+        this.searchService = searchService;
     }
 
     /**
@@ -165,5 +170,27 @@ public class ServiceRequestController {
     @PostMapping("/{requestId}/submission")
     public ResponseEntity<ServiceRequestResponse> submit(@PathVariable UUID requestId) {
         return ResponseEntity.ok(ServiceRequestResponse.from(submitService.submit(requestId)));
+    }
+
+    /**
+     * Lists bounded, redacted summaries of open work for one professional category.
+     */
+    @Operation(
+            summary = "Search open service requests",
+            description = "Returns only OPEN requests for one category using stable sorting and bounded pagination.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Open requests returned successfully"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Category or pagination values are invalid",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @GetMapping
+    public ResponseEntity<OpenServiceRequestPageResponse> searchOpen(
+            @RequestParam com.example.awstraining.request.domain.ServiceCategory category,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(OpenServiceRequestPageResponse.from(
+                searchService.search(category, page, size)));
     }
 }

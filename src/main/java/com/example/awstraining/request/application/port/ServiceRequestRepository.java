@@ -1,6 +1,8 @@
 package com.example.awstraining.request.application.port;
 
+import com.example.awstraining.request.application.OpenServiceRequestPage;
 import com.example.awstraining.request.domain.ServiceRequest;
+import com.example.awstraining.request.domain.ServiceCategory;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -17,4 +19,9 @@ public interface ServiceRequestRepository {
     Optional<ServiceRequest> findById(UUID requestId);
 
     ServiceRequest save(ServiceRequest request);
+
+    /**
+     * Returns a bounded, redacted page of open requests for professional discovery.
+     */
+    OpenServiceRequestPage findOpenByCategory(ServiceCategory category, int page, int size);
 }
