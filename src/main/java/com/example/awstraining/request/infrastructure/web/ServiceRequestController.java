@@ -2,6 +2,7 @@ package com.example.awstraining.request.infrastructure.web;
 
 import com.example.awstraining.request.application.CreateServiceRequestCommand;
 import com.example.awstraining.request.application.CreateServiceRequestService;
+import com.example.awstraining.request.application.GetServiceRequestService;
 import com.example.awstraining.request.domain.ServiceRequest;
 import com.example.awstraining.shared.infrastructure.web.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,12 +13,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.UUID;
 
 /**
  * Translates service-request HTTP operations into application use cases.
@@ -32,9 +36,13 @@ import java.net.URI;
 public class ServiceRequestController {
 
     private final CreateServiceRequestService createService;
+    private final GetServiceRequestService getService;
 
-    public ServiceRequestController(CreateServiceRequestService createService) {
+    public ServiceRequestController(
+            CreateServiceRequestService createService,
+            GetServiceRequestService getService) {
         this.createService = createService;
+        this.getService = getService;
     }
 
     /**
@@ -61,5 +69,27 @@ public class ServiceRequestController {
 
         URI location = URI.create("/v1/service-requests/" + created.getId());
         return ResponseEntity.created(location).body(ServiceRequestResponse.from(created));
+    }
+
+    /**
+     * Returns the current representation of one addressable request resource.
+     */
+    @Operation(
+            summary = "Get a service request",
+            description = "Returns one request by its stable identifier. Role-based field redaction will be added with authentication.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Service request returned successfully"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Request identifier is malformed",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Service request does not exist",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @GetMapping("/{requestId}")
+    public ResponseEntity<ServiceRequestResponse> get(@PathVariable UUID requestId) {
+        return ResponseEntity.ok(ServiceRequestResponse.from(getService.get(requestId)));
     }
 }
