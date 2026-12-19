@@ -296,3 +296,38 @@
 - Add OpenAPI documentation and Swagger UI after the first endpoint exists, so the generated documentation demonstrates a real workflow.
 - Add controller and integration tests for the successful claim, unknown request, invalid state, and concurrent-claim responses.
 - Keep the next implementation increment limited to the claim API; scheduling, attachment processing, and notifications remain later phases.
+
+## 2026-12-18
+
+### Before Afternoon Training — First Claim API Vertical Slice
+
+- Installed a Java 21 and Maven-capable local toolchain without lowering the project's Java target.
+- Added Maven Wrapper so contributors and CI can use the same Maven version through `./mvnw` without requiring a separate Maven installation.
+- Ran the previously written domain, application, persistence, and application-context tests for the first time on Java 21; all 18 existing tests passed.
+- Added `POST /v1/service-requests/{requestId}/claim` as the first REST adapter, matching the explicit business-command endpoint defined in the system design.
+- Added validated request and response DTOs so the HTTP contract does not expose JPA entities or persistence-only fields.
+- Kept the professional identifier explicit for the initial API exercise and documented that a later security phase will obtain it from the authenticated principal.
+- Added a consistent, user-safe API error contract with UTC timestamp, HTTP status, stable error code, request path, correlation ID, optional trace ID, and field violations.
+- Mapped unknown requests to `404 REQUEST_NOT_FOUND`, unavailable or concurrently claimed requests to `409 REQUEST_ALREADY_CLAIMED`, and invalid input to structured `400` responses.
+- Added Springdoc OpenAPI and Swagger UI using a Spring Boot 3.5-compatible release and documented the claim operation, validation, schemas, and expected responses.
+- Exposed interactive documentation at `/swagger-ui.html` and machine-readable OpenAPI JSON at `/v3/api-docs`.
+- Added five web-layer tests for successful claims, not-found responses, conflicts, field validation, and malformed identifiers.
+- Added a full integration test that exercises HTTP, application orchestration, transaction handling, JPA adapters, and H2 persistence in one workflow.
+- Added an integration assertion that verifies the claim endpoint is present in the generated OpenAPI document.
+- Ran the complete Java 21 test suite after all changes: 25 tests passed with zero failures and zero errors.
+- Updated the root README with Maven Wrapper commands, the implemented API slice, local database behavior, and Swagger/OpenAPI links.
+- Kept build tooling, REST adapter, error contract, OpenAPI documentation, tests, and README updates in separate focused commits.
+
+### Additional Implementation After Training Ended Early
+
+- Used the remaining development time after the training session ended earlier than planned to implement one additional, bounded system-design requirement.
+- Added `POST /v1/service-requests` so a customer can start a repair request as an editable draft.
+- Kept creation separate from submission: a newly created request remains `DRAFT` and is not yet available for professionals to claim.
+- Added an application command and transactional use case so the web layer remains independent from domain orchestration and persistence details.
+- Added validated HTTP request and response DTOs rather than exposing the JPA entity directly.
+- Returned `201 Created` with a `Location` header pointing to the new request resource, following the API contract documented in the system design.
+- Kept `customerId` as temporary request input and documented that authentication will later supply it from the signed-in principal.
+- Added Swagger descriptions and realistic examples for the request category, problem description, and general service area.
+- Added application, controller, integration, validation, malformed-enum, persistence-flow, and OpenAPI tests for the new endpoint.
+- Ran the complete Java 21 test suite: 31 tests passed with zero failures and zero errors.
+- Kept the feature implementation and its tests in separate focused commits.
