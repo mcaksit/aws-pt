@@ -113,8 +113,13 @@ public class ServiceRequest {
 
     /**
      * Publishes a draft so eligible service professionals can discover it.
+     * Repeating the same submission is safe: an already-open request remains open and
+     * keeps its original submission timestamp. Other lifecycle states are still rejected.
      */
     public void submit() {
+        if (status == ServiceRequestStatus.OPEN) {
+            return;
+        }
         transitionFrom(ServiceRequestStatus.DRAFT, ServiceRequestStatus.OPEN);
         this.submittedAt = Instant.now();
     }

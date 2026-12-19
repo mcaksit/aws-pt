@@ -63,13 +63,15 @@ class ServiceRequestTest {
     }
 
     @Test
-    void shouldRejectSubmittingAnOpenRequestAgain() {
+    void shouldKeepTheOriginalSubmissionWhenAnOpenRequestIsSubmittedAgain() {
         ServiceRequest request = newDraft();
         request.submit();
+        var originalSubmittedAt = request.getSubmittedAt();
 
-        assertThatThrownBy(request::submit)
-                .isInstanceOf(InvalidRequestTransitionException.class)
-                .hasMessage("Cannot move service request from OPEN to OPEN");
+        request.submit();
+
+        assertThat(request.getStatus()).isEqualTo(ServiceRequestStatus.OPEN);
+        assertThat(request.getSubmittedAt()).isEqualTo(originalSubmittedAt);
     }
 
     @Test

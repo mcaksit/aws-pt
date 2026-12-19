@@ -69,7 +69,9 @@ class ServiceRequestApiIntegrationTest {
                 .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}'].get.summary")
                         .value("Get a service request"))
                 .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}'].patch.summary")
-                        .value("Edit a service-request draft"));
+                        .value("Edit a service-request draft"))
+                .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}/submission'].post.summary")
+                        .value("Submit a service-request draft"));
     }
 
     @Test
@@ -116,5 +118,25 @@ class ServiceRequestApiIntegrationTest {
                         .content(updateBody))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+    }
+
+    @Test
+    void shouldSubmitADraftAndKeepRepeatedSubmissionSafe() throws Exception {
+        ServiceRequest saved = repository.saveAndFlush(ServiceRequest.draft(
+                UUID.randomUUID(),
+                ServiceCategory.ELECTRICAL,
+                "A wall socket is not working.",
+                "Tempe"));
+
+        mockMvc.perform(post("/v1/service-requests/{requestId}/submission", saved.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.submittedAt").isNotEmpty());
+
+        mockMvc.perform(post("/v1/service-requests/{requestId}/submission", saved.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"));
+
+        assertEquals(ServiceRequestStatus.OPEN, repository.findById(saved.getId()).orElseThrow().getStatus());
     }
 }

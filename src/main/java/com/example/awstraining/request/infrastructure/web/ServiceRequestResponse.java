@@ -23,7 +23,8 @@ public record ServiceRequestResponse(
         @Schema(description = "Current lifecycle state", example = "DRAFT") ServiceRequestStatus status,
         @Schema(description = "Optimistic-lock version") long version,
         @Schema(description = "UTC creation time") Instant createdAt,
-        @Schema(description = "UTC last-modification time") Instant updatedAt) {
+        @Schema(description = "UTC last-modification time") Instant updatedAt,
+        @Schema(description = "UTC publication time; null while the request is a draft") Instant submittedAt) {
 
     public static ServiceRequestResponse from(ServiceRequest request) {
         return new ServiceRequestResponse(
@@ -35,6 +36,7 @@ public record ServiceRequestResponse(
                 request.getStatus(),
                 request.getVersion(),
                 request.getCreatedAt(),
-                request.getUpdatedAt());
+                request.getUpdatedAt(),
+                request.getSubmittedAt());
     }
 }

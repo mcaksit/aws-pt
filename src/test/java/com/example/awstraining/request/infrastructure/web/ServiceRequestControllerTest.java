@@ -4,6 +4,7 @@ import com.example.awstraining.request.application.CreateServiceRequestService;
 import com.example.awstraining.request.application.GetServiceRequestService;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.request.application.StaleServiceRequestVersionException;
+import com.example.awstraining.request.application.SubmitServiceRequestService;
 import com.example.awstraining.request.application.UpdateServiceRequestService;
 import com.example.awstraining.request.domain.DraftModificationNotAllowedException;
 import com.example.awstraining.request.domain.ServiceCategory;
@@ -52,6 +53,9 @@ class ServiceRequestControllerTest {
 
     @MockitoBean
     private UpdateServiceRequestService updateService;
+
+    @MockitoBean
+    private SubmitServiceRequestService submitService;
 
     @Test
     void shouldCreateADraftAndReturnItsLocation() throws Exception {
@@ -182,6 +186,20 @@ class ServiceRequestControllerTest {
                         .content("{\"version\":-1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void shouldSubmitADraftAsOpenWork() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        ServiceRequest submitted = mockRequest(requestId, UUID.randomUUID());
+        when(submitted.getStatus()).thenReturn(ServiceRequestStatus.OPEN);
+        when(submitted.getSubmittedAt()).thenReturn(Instant.parse("2026-12-19T15:00:00Z"));
+        when(submitService.submit(requestId)).thenReturn(submitted);
+
+        mockMvc.perform(post("/v1/service-requests/{requestId}/submission", requestId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.submittedAt").value("2026-12-19T15:00:00Z"));
     }
 
     private static String validBody(UUID customerId) {

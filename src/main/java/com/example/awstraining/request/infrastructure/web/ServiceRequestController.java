@@ -3,6 +3,7 @@ package com.example.awstraining.request.infrastructure.web;
 import com.example.awstraining.request.application.CreateServiceRequestCommand;
 import com.example.awstraining.request.application.CreateServiceRequestService;
 import com.example.awstraining.request.application.GetServiceRequestService;
+import com.example.awstraining.request.application.SubmitServiceRequestService;
 import com.example.awstraining.request.application.UpdateServiceRequestCommand;
 import com.example.awstraining.request.application.UpdateServiceRequestService;
 import com.example.awstraining.request.domain.ServiceRequest;
@@ -41,14 +42,17 @@ public class ServiceRequestController {
     private final CreateServiceRequestService createService;
     private final GetServiceRequestService getService;
     private final UpdateServiceRequestService updateService;
+    private final SubmitServiceRequestService submitService;
 
     public ServiceRequestController(
             CreateServiceRequestService createService,
             GetServiceRequestService getService,
-            UpdateServiceRequestService updateService) {
+            UpdateServiceRequestService updateService,
+            SubmitServiceRequestService submitService) {
         this.createService = createService;
         this.getService = getService;
         this.updateService = updateService;
+        this.submitService = submitService;
     }
 
     /**
@@ -135,5 +139,31 @@ public class ServiceRequestController {
                 request.description(),
                 request.area()));
         return ResponseEntity.ok(ServiceRequestResponse.from(updated));
+    }
+
+    /**
+     * Publishes a complete draft as open work using a named business command.
+     */
+    @Operation(
+            summary = "Submit a service-request draft",
+            description = "Moves a draft to OPEN so professionals can discover it. Repeating an already successful submission is safe.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Request is open for discovery"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Request identifier is malformed",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Service request does not exist",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "422",
+                    description = "Current lifecycle state cannot be submitted",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping("/{requestId}/submission")
+    public ResponseEntity<ServiceRequestResponse> submit(@PathVariable UUID requestId) {
+        return ResponseEntity.ok(ServiceRequestResponse.from(submitService.submit(requestId)));
     }
 }

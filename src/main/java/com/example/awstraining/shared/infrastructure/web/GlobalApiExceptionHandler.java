@@ -4,6 +4,7 @@ import com.example.awstraining.assignment.application.ServiceRequestNotAvailable
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.request.application.StaleServiceRequestVersionException;
 import com.example.awstraining.request.domain.DraftModificationNotAllowedException;
+import com.example.awstraining.request.domain.InvalidRequestTransitionException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -70,6 +71,18 @@ public class GlobalApiExceptionHandler {
     @ExceptionHandler(DraftModificationNotAllowedException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidDraftModification(
             DraftModificationNotAllowedException exception,
+            HttpServletRequest request) {
+        return response(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "INVALID_STATE_TRANSITION",
+                exception.getMessage(),
+                List.of(),
+                request);
+    }
+
+    @ExceptionHandler(InvalidRequestTransitionException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidTransition(
+            InvalidRequestTransitionException exception,
             HttpServletRequest request) {
         return response(
                 HttpStatus.UNPROCESSABLE_ENTITY,
