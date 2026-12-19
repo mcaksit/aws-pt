@@ -1,6 +1,7 @@
 package com.example.awstraining.shared.infrastructure.web;
 
 import com.example.awstraining.assignment.application.ServiceRequestNotAvailableException;
+import com.example.awstraining.assignment.application.ProfessionalNotAvailableException;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.request.application.InvalidSearchCriteriaException;
 import com.example.awstraining.request.application.StaleServiceRequestVersionException;
@@ -52,6 +53,18 @@ public class GlobalApiExceptionHandler {
         return response(
                 HttpStatus.CONFLICT,
                 "REQUEST_ALREADY_CLAIMED",
+                exception.getMessage(),
+                List.of(),
+                request);
+    }
+
+    @ExceptionHandler(ProfessionalNotAvailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleProfessionalNotAvailable(
+            ProfessionalNotAvailableException exception,
+            HttpServletRequest request) {
+        return response(
+                HttpStatus.CONFLICT,
+                "PROFESSIONAL_NOT_AVAILABLE",
                 exception.getMessage(),
                 List.of(),
                 request);
