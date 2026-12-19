@@ -331,3 +331,41 @@
 - Added application, controller, integration, validation, malformed-enum, persistence-flow, and OpenAPI tests for the new endpoint.
 - Ran the complete Java 21 test suite: 31 tests passed with zero failures and zero errors.
 - Kept the feature implementation and its tests in separate focused commits.
+
+## 2026-12-19
+
+### Before Training — Weekend Morning Personal Development
+
+- Closed the completed December 18 development record in its own documentation commit before starting new work.
+- Reviewed the system-design API sequence and selected `GET /v1/service-requests/{requestId}` as the next bounded vertical slice.
+- Moved `ServiceRequestNotFoundException` from the assignment module to the request module because request lookup failures are shared by claim and read use cases.
+- Added a read-only application service for retrieving one request by its stable identifier.
+- Added `GET /v1/service-requests/{requestId}` with documented `200`, `400`, and `404` responses.
+- Reused the existing response DTO and shared error contract instead of exposing the JPA entity or creating inconsistent error shapes.
+- Documented that authentication-based ownership checks and professional-view field redaction belong to the later security increment.
+- Added application tests for successful and missing lookups.
+- Added controller tests for successful reads, unknown requests, and malformed UUID values.
+- Added an H2 integration test for reading a persisted request and an OpenAPI assertion for the new operation.
+- Ran the complete Java 21 test suite: 37 tests passed with zero failures and zero errors.
+- Kept module refactoring, feature implementation, and test coverage in separate focused commits.
+
+### Additional Morning Implementation — Versioned Draft Editing
+
+- Continued with `PATCH /v1/service-requests/{requestId}`, the next bounded endpoint in the system-design API sequence.
+- Added a domain method that changes only customer-editable draft fields and prevents generic updates from changing ownership or lifecycle status.
+- Added a dedicated domain exception for attempts to edit a request after it leaves `DRAFT` state.
+- Added an application command carrying the request ID, editable fields, and the version last observed by the client.
+- Added a transactional update use case that compares the client version with the current entity version before applying changes.
+- Kept JPA `@Version` as the final database-level safeguard for updates that race after the application-level version check.
+- Added `PATCH /v1/service-requests/{requestId}` with validation and Swagger examples.
+- Added `409 STALE_VERSION` for outdated edits and `422 INVALID_STATE_TRANSITION` for edits after submission.
+- Added domain, application, controller, validation, H2 integration, stale-update, and OpenAPI tests.
+- Verified with a real persistence flow that the first update increments the version and a repeated request using the old version is rejected.
+- Ran the complete Java 21 test suite: 47 tests passed with zero failures and zero errors.
+- Kept domain/application behavior, REST exposure, and tests in separate focused commits.
+
+### Next Practical Steps
+
+- Add authenticated user context before trusting customer or professional identifiers supplied in request bodies.
+- Implement request submission as an explicit command rather than allowing clients to set lifecycle status directly.
+- Introduce idempotency and an outbox event with submission, after the synchronous lifecycle behavior is stable.
