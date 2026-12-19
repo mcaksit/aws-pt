@@ -1,536 +1,454 @@
 # Home Service Request Platform
 
-> A presentation-ready system-design walkthrough for a realistic personal project. This phase defines what to build and why; it does not implement the system.
+> A focused, presentation-ready system design for a realistic Spring Boot project. The implementation demonstrates the identified development gaps through one complete business journey instead of expanding into unrelated product features.
 
-## 1. How the Design Was Started
+## 1. Problem Statement and Design Starting Point
 
-The design follows the same order used for a new real-world service:
+A customer needs a simple way to describe a home repair problem. A service professional needs to find open requests and claim one without another professional claiming the same request at the same time.
 
-![Design process from problem discovery to incremental delivery](assets/design-process.svg)
+The main example is intentionally familiar: a leaking tap, a broken heater, or an electrical problem. It creates useful engineering problems without requiring specialist property-industry knowledge.
 
-1. **Understand the problem and actors.** Define who has the problem and what successful completion means before choosing technology.
-2. **Write functional requirements.** Describe observable behavior without deciding classes, endpoints, or cloud services too early.
-3. **Write measured non-functional requirements.** State expected latency, availability, recovery, security, and scale so design decisions have a reason.
-4. **Model use cases and lifecycle.** Make valid and invalid business transitions visible.
-5. **Choose the simplest suitable architecture.** Start with a modular monolith and preserve module ownership.
-6. **Identify possible extraction boundaries.** Record where independent scaling or deployment may later justify a microservice.
-7. **Design data and APIs.** Give every important record and endpoint a business reason.
-8. **Draw critical sequences.** Explain where transactions end and asynchronous work begins.
-9. **Design for failure.** Decide what happens on retries, timeouts, duplicate messages, and dependency outages.
-10. **Design deployment and observability.** Make the system operable instead of treating cloud deployment as an afterthought.
-11. **Plan incremental implementation.** Deliver learning evidence in small, testable phases.
-
-### What was deliberately avoided
-
-- Starting with many microservices only because the project needs to demonstrate microservice knowledge
-- Using cloud products before defining the business and quality requirements they solve
-- Creating CRUD endpoints that expose database tables directly
-- Making every operation synchronous
-- Adding advanced patterns without a concrete failure or consistency problem
-- Using real customer, address, payment, or identity data
-
-## 2. Problem Statement and Actors
-
-People often need a simple way to request home maintenance, attach useful evidence, agree on a time, and see what happens next. Service professionals need a clear queue of suitable jobs without double assignment. Operations needs enough history and telemetry to resolve disputes and recover failed processing.
-
-| Actor | Real-life goal | Why the actor matters to the design |
-| --- | --- | --- |
-| Customer | Request and track a repair without repeated phone calls. | Owns requests and attachments; authorization must prevent access to another customer's data. |
-| Service professional | Find suitable work, claim it once, schedule it, and update progress. | Creates concurrency and scheduling problems that require atomic operations and optimistic locking. |
-| Operations administrator | Investigate exceptions and safely recover stuck work. | Requires audit history, correlation identifiers, metrics, and controlled message replay. |
-| Identity service | Authenticate users and provide role claims. | Keeps password and token concerns outside business modules. |
-| File scanner | Validate uploaded images or files asynchronously. | Demonstrates slow or unavailable dependencies without blocking request creation. |
-| Notification provider | Deliver status messages. | Demonstrates a non-critical downstream dependency that must not roll back core business data. |
-
-## 3. Scope
-
-### In scope
-
-- Customer and professional roles
-- Repair request creation and editing
-- Category, description, approximate location, preferred times, and photo metadata
-- Request submission with duplicate protection
-- Professional discovery and atomic claim
-- Appointment proposal, acceptance, rescheduling, and cancellation
-- Work start and completion with notes
-- Status history, audit records, and notifications
-- Failed-message handling, operational search, and controlled replay
-- Cloud deployment, monitoring, alerting, CI/CD, backup, and recovery design
-
-### Out of scope
-
-- Real payments, invoicing, insurance, identity verification, maps, or route optimization
-- Legally binding service contracts
-- Real personal information or actual home addresses
-- Automatic pricing or machine-learning matching
-- A production marketplace with ratings, disputes, and tax handling
-- A polished frontend; REST documentation and a small test client are sufficient
-
-### Core assumptions
-
-- The demo uses synthetic users, locations, photos, and job descriptions.
-- One region with multiple availability zones is enough for the target architecture.
-- The first release is a modular monolith with one relational database instance and module-owned schemas.
-- Cross-module events are initially handled inside the application, while preserving contracts that could later use a broker.
-- Technology is introduced only when a requirement or failure scenario justifies it.
-
-## 4. Use Cases and Lifecycle
-
-![Actor and use-case map for the home service platform](assets/use-case-map.svg)
-
-### UC-01 Create and submit a service request
-
-- **Actor:** Customer
-- **Example:** A customer reports a leaking kitchen tap, selects plumbing, adds two photos, and proposes weekday evening availability.
-- **Main flow:** Create draft → add details → attach photo references → validate → submit with an idempotency key → receive a request ID and `OPEN` status.
-- **Alternative:** Missing category or description returns field errors. Repeating the same idempotency key returns the original request instead of creating another job.
-- **Why it matters technically:** It covers REST validation, exception mapping, local transactions, object storage, and idempotent writes.
-
-### UC-02 Claim a request
-
-- **Actor:** Service professional
-- **Example:** Two plumbers see the same open request. Only the first successful claim owns it; the second receives a conflict response.
-- **Main flow:** Search open work → view safe request details → claim → persist professional and `ASSIGNED` status atomically.
-- **Alternative:** A stale screen tries to claim an already assigned request and receives `409 Conflict` with the latest state.
-- **Why it matters technically:** It provides a natural concurrency exercise using an atomic conditional update or optimistic locking.
-
-### UC-03 Schedule and complete work
-
-- **Actors:** Customer and service professional
-- **Example:** The professional proposes Tuesday at 18:00, the customer accepts, the professional starts the visit, then records completion notes.
-- **Main flow:** Propose time → customer accepts → mark in progress → complete → notify participants.
-- **Alternative:** The customer requests another time; a completion attempt before work starts is rejected as an invalid transition.
-- **Why it matters technically:** It demonstrates state machines, authorization, version conflicts, notifications, and auditability.
-
-### UC-04 Recover a stuck workflow
-
-- **Actor:** Operations administrator
-- **Example:** A completed job was saved, but the notification provider was unavailable and the message reached a dead-letter queue.
-- **Main flow:** Search by correlation ID → inspect state, logs, trace, and delivery attempts → verify the cause → replay once → confirm delivery.
-- **Alternative:** Invalid data is quarantined instead of repeatedly replayed.
-- **Why it matters technically:** It demonstrates production troubleshooting, observability, retry limits, dead-letter handling, and safe operational tooling.
-
-### Lifecycle
-
-![Service request lifecycle and delivery roadmap](assets/lifecycle-roadmap.svg)
-
-```mermaid
-stateDiagram-v2
-    [*] --> DRAFT
-    DRAFT --> OPEN: submit
-    OPEN --> ASSIGNED: professional claims
-    ASSIGNED --> SCHEDULED: customer accepts time
-    SCHEDULED --> IN_PROGRESS: professional starts work
-    IN_PROGRESS --> COMPLETED: professional completes work
-    DRAFT --> CANCELLED: customer cancels
-    OPEN --> CANCELLED: customer cancels
-    ASSIGNED --> OPEN: professional releases
-    ASSIGNED --> CANCELLED: customer cancels
-    SCHEDULED --> CANCELLED: cancellation policy allows
-    COMPLETED --> [*]
-    CANCELLED --> [*]
-```
-
-**Why use an explicit lifecycle?** Without one, controller methods can update status strings in inconsistent ways. A lifecycle makes business rules testable: a request cannot move from `OPEN` directly to `COMPLETED`, and a completed request cannot be claimed again.
-
-## 5. Functional Requirements With Real-Life Examples
-
-![Functional and quality requirement groups](assets/requirements-overview.svg)
-
-Each requirement describes user-visible behavior. The verification column says how the future implementation proves the requirement, not merely which test library will be used.
-
-| ID | Requirement and real-life example | Why it exists | Verification and technical example |
-| --- | --- | --- | --- |
-| FR-01 | Authenticate users and authorize customer, professional, and administrator actions. A professional must not edit a customer's request details. | Authentication identifies a user; authorization still has to protect each business action and resource. | Security integration tests call the same endpoint with no token, the wrong role, a different owner, and the correct owner; expect `401`, `403`, or success as appropriate. |
-| FR-02 | Create and edit a draft repair request with category, description, approximate location, and preferred time windows. | Drafts prevent users from losing incomplete work and separate editing from publishing. | API tests submit valid and invalid JSON; repository tests confirm a valid draft is stored while validation failures make no database change. |
-| FR-03 | Register photo or document metadata using time-limited object-storage access. | Large files should not consume application memory or be stored as relational database blobs. | Integration tests request an upload instruction, verify ownership and expiry, then confirm only metadata and an object key are stored. |
-| FR-04 | Submit a request once from the user's perspective even if the client retries. | Mobile networks and timeouts can cause a user to press submit again. Duplicate jobs would confuse professionals and customers. | Send two concurrent submissions with one idempotency key; both return the same request ID and only one outbox event exists. |
-| FR-05 | Validate every status transition through one domain policy. | Scattered status updates produce impossible states and hard-to-debug behavior. | Parameterized unit tests cover every allowed and rejected transition, including `OPEN → COMPLETED` rejection. |
-| FR-06 | List open requests using category, broad service area, availability, and pagination. | Professionals need relevant work without loading every row or revealing exact customer details too early. | Repository tests verify filters, stable sorting, page boundaries, and projections; query tests check no N+1 entity loading. |
-| FR-07 | Allow exactly one professional to claim an open request. | Two users can act on the same screen simultaneously. The system must choose one winner without double assignment. | A concurrency test releases multiple threads against one request and verifies one success, remaining conflicts, one assignee, and one history event. |
-| FR-08 | Allow an assigned professional to release a request before work begins. | Real schedules change; a job must safely return to the open queue. | State and authorization tests verify only the assignee can release and that scheduled/in-progress work cannot be silently released. |
-| FR-09 | Support appointment proposal, acceptance, rejection, and rescheduling. | Scheduling requires agreement rather than allowing one party to overwrite the other's time. | API and optimistic-lock tests simulate both parties updating an old version; one update succeeds and the stale update receives `409 Conflict`. |
-| FR-10 | Allow the assigned professional to mark work in progress and completed with notes. | Progress gives customers visibility and completion creates a clear terminal business outcome. | End-to-end tests exercise the valid path and verify invalid actors, missing notes, or invalid states are rejected. |
-| FR-11 | Allow customers to cancel according to lifecycle rules. | A real service must handle changed plans while protecting already-started work. | State tests cover cancellation from draft, open, assigned, scheduled, in-progress, and completed states with expected outcomes. |
-| FR-12 | Record append-only status and audit history with actor, time, reason, correlation ID, and before/after state. | Support staff must explain what happened without relying on mutable application rows or raw logs. | Integration tests perform several actions and verify ordered history entries; application code exposes no update/delete operation for audit records. |
-| FR-13 | Publish business events atomically with state changes through an outbox. | Saving a request and sending a message are two writes; one must not succeed while the other is silently lost. | Transaction tests force a failure before commit and verify neither state nor event remains; successful commit creates both exactly once locally. |
-| FR-14 | Process events idempotently and tolerate broker redelivery. | Most practical message systems deliver at least once, so duplicate delivery is normal rather than exceptional. | Deliver the same event ID repeatedly; verify one business effect, one processed-event record, and safe acknowledgements. |
-| FR-15 | Send notifications after important status changes without rolling back the business action when delivery fails. | A completed repair must remain completed even when email or push delivery is unavailable. | Failure-injection tests make the provider timeout; status remains committed, retries are bounded, and the failed notification reaches the dead-letter path. |
-| FR-16 | Expose safe application health and workflow telemetry. | Operations needs early warning of slow APIs, queue buildup, or database exhaustion. | Operational acceptance tests check liveness, readiness, metrics, trace propagation, and alerts using simulated dependency failures. |
-| FR-17 | Allow administrators to inspect a workflow and replay eligible failed messages. | Automatic retries cannot solve malformed data or long outages; recovery needs a controlled human path. | Authorization tests restrict the endpoint; replay tests require a reason, preserve the payload, prevent duplicate effects, and create an audit record. |
-| FR-18 | Protect exact location and contact details until business rules permit access. | Open request discovery should not leak sensitive customer data to every professional. | Serialization and authorization tests compare public/open, assigned, owner, and administrator views and assert sensitive fields are absent. |
-
-## 6. Measured Non-Functional Requirements
-
-These targets are deliberately moderate. They are design inputs for a portfolio demo, not claims that an unimplemented system already achieves production scale.
-
-| ID | Target | Why this level | How it will be verified |
-| --- | --- | --- | --- |
-| NFR-01 Availability | Core create, claim, schedule, and status APIs target 99.9% monthly availability in the production-like environment. | High enough to require resilience thinking without pretending the demo needs a costly multi-region design. | Synthetic checks and service-level indicator dashboards calculate successful eligible requests over time. |
-| NFR-02 Read latency | At 50 requests/second, p95 request-list and status latency is below 300 ms. | A user-facing list should feel responsive, while 50 RPS is a realistic demo load. | Load tests warm the system, run a fixed dataset and request mix, and report p50/p95/p99 rather than only averages. |
-| NFR-03 Write latency | At 25 writes/second, p95 draft and scheduling writes are below 500 ms, excluding upload and notification delivery. | File and notification work are intentionally outside the synchronous response budget. | Load tests separate API latency from asynchronous completion and measure database pool saturation. |
-| NFR-04 Workflow timeliness | 95% of committed events begin processing within 30 seconds under normal load. | Users need timely notifications, but the core action does not need to wait synchronously. | Tests record outbox creation and consumer start times; dashboards alert on oldest-message age. |
-| NFR-05 Recovery | RPO is 5 minutes and RTO is 60 minutes for the production-like environment. | Managed backups support practical learning targets without multi-region active-active cost. | Restore into a clean environment and record actual data-loss window and restoration time. |
-| NFR-06 Integrity | Public writes and event consumers are idempotent; stale updates never silently overwrite newer data. | Retry and concurrency are expected in the real workflow. | Duplicate-request, duplicate-event, and optimistic-lock tests verify stable results and `409 Conflict`. |
-| NFR-07 Resilience | Every remote call has a timeout; only transient idempotent calls receive bounded retry with backoff and jitter. | Unbounded waiting and retry storms can exhaust all threads during an outage. | Failure tests inject latency/errors and verify timeout budgets, retry counts, circuit state, and recovery. |
-| NFR-08 Security | TLS, encryption at rest, least privilege, secret management, ownership checks, rate limits, and redaction are required. | Even synthetic systems should demonstrate correct security boundaries. | Security tests, dependency/image scanning, configuration checks, and log-redaction tests run in CI. |
-| NFR-09 Observability | Every request and event carries correlation and trace IDs; APIs, JVM, database, queues, and transitions expose metrics. | An asynchronous failure cannot be reconstructed from controller logs alone. | Follow one correlation ID through request, transaction, event, consumer, and provider spans. |
-| NFR-10 Maintainability | Modules expose contracts and do not read another module's tables or internal packages directly. | Strong boundaries preserve the option to extract services later. | Architecture tests fail on forbidden package dependencies; schema access is reviewed in migrations. |
-| NFR-11 Delivery | Each change passes compile, unit, integration, architecture, security, and infrastructure checks before promotion. | Repeatable evidence is safer than a manual deployment. | CI stores results, artifact identity, migration validation, smoke tests, and rollback outcome. |
-| NFR-12 Cost control | Demo resources use tags, budgets, retention limits, scaling bounds, and automatic shutdown where practical. | A learning environment should not create uncontrolled cloud cost. | Infrastructure policy tests and a budget alert verify controls before deployment. |
-
-## 7. Architecture Decision: Modular Monolith First
-
-### Is this a microservice project?
-
-**Initially, no.** It is a modular monolith designed with service-ready boundaries.
-
-That decision is intentional:
-
-- One developer can build, test, debug, and deploy it without operating five distributed applications.
-- One local transaction can protect request state and the outbox.
-- Local development remains fast and inexpensive.
-- Clear module APIs still teach separation of concerns, dependency direction, and bounded contexts.
-- Events, idempotency, timeouts, and fault tests can be implemented before physical service extraction.
-
-The project still covers microservice concepts because it models contracts, asynchronous events, independent ownership, resilience, and extraction criteria. It avoids claiming that physical distribution is automatically better.
-
-### When would a module become a microservice?
-
-Extract only when evidence shows at least one of these conditions:
-
-- **Independent scaling:** image scanning needs far more compute than request APIs.
-- **Independent release:** notification changes frequently and should deploy without the core application.
-- **Fault isolation:** provider failures or heavy work threaten the main request path.
-- **Clear ownership:** a separate team owns a capability and contract.
-- **Different runtime needs:** a worker requires a distinct scaling or security model.
-
-Do not extract when the only reason is “microservices are modern.” Every extraction adds network failure, deployment, tracing, versioning, security, and eventual-consistency costs.
-
-## 8. Logical Architecture and Component Reasons
-
-![Logical architecture with module responsibilities and infrastructure](assets/system-overview.svg)
-
-### Why this shape?
-
-The edge protects and authenticates traffic before it reaches business code. The application contains cohesive business modules. Slow or failure-prone work crosses an event boundary. Relational data protects transactional workflow state; object storage holds large files. Shared telemetry observes every path.
-
-| Component | Responsibility | Why it is separate | Why it is not a microservice yet |
-| --- | --- | --- | --- |
-| Request module | Drafts, submission, ownership, lifecycle, status, outbox | It owns the central aggregate and business invariants. Mixing notification or scanning into it would make the critical path fragile. | It benefits from the same transaction and deployment as scheduling during early development. |
-| Assignment module | Professional search and atomic claim/release | Claiming has distinct authorization, query, and concurrency rules. | Load is initially small and the data relationship with requests is strong. |
-| Scheduling module | Proposals, acceptance, rescheduling, cancellation rules | Scheduling has its own lifecycle and version conflicts; keeping it explicit prevents status logic from spreading. | A local module call is simpler until independent scaling or ownership exists. |
-| Attachment module | Upload instructions, metadata, scan status, safe access | Large files and scanning have different storage and failure behavior from JSON requests. | Metadata coordination remains local while file scanning can run as a worker. |
-| Notification module | Templates, delivery requests, attempts, provider adapter | Delivery is non-critical and failure-prone; it must not roll back request state. | It begins as an async internal module with a replaceable provider port. |
-| Operations module | Workflow search, replay authorization, incident evidence | Privileged recovery needs stricter authorization and complete audit records. | It is small and shares operational data; separation is logical and security-focused first. |
-| Outbox relay/worker | Publish committed events and run asynchronous handlers | It bridges ACID state changes to at-least-once processing without unsafe dual writes. | It may run as a separate process from the same codebase before becoming a service. |
-
-### Dependency direction
+The design starts in this order:
 
 ```mermaid
 flowchart LR
-    api[REST adapters] --> application[Application use cases]
-    worker[Event adapters] --> application
-    application --> domain[Domain model and policies]
-    application --> ports[Repository and provider ports]
-    database[Database adapters] --> ports
-    storage[Object storage adapter] --> ports
-    notification[Notification adapter] --> ports
+    A[Problem and actors] --> B[Functional requirements]
+    B --> C[Measured quality goals]
+    C --> D[Use cases and lifecycle]
+    D --> E[Modular monolith]
+    E --> F[Data and API design]
+    F --> G[Critical sequences]
+    G --> H[Failure handling]
+    H --> I[AWS deployment and monitoring]
+    I --> J[Incremental implementation]
 ```
 
-Business rules do not depend directly on HTTP, a database driver, or a provider SDK. This makes rules fast to test and allows infrastructure adapters to change without rewriting the domain.
+This order matters because technology should solve a named problem. For example, optimistic locking exists because two users can update the same data, and a circuit breaker exists because a remote service can fail repeatedly.
 
-## 9. Key Data Model and Why Each Entity Exists
+## 2. Actors and Real-Life Journey
 
-![Entity relationship diagram for requests, assignments, appointments, attachments, events, and audit history](assets/data-model.svg)
-
-The earlier document had an editable ER block but no immediately rendered visual in some IDE views. This version includes a repository-native SVG above, so the model remains visible even when Mermaid rendering is unavailable.
-
-| Entity | Important fields | Why it exists separately |
+| Actor | Real-life goal | Technical effect |
 | --- | --- | --- |
-| `User` | ID, role, display name, active status | Holds local profile and role references; authentication credentials remain outside the business database. |
-| `ServiceRequest` | customer ID, category, description, area, status, version, timestamps | The aggregate root controls lifecycle and ownership. The version prevents lost updates. |
-| `Attachment` | request ID, object key, media type, checksum, scan status | File bytes belong in object storage, while searchable ownership and validation state belong in relational data. |
-| `Assignment` | request ID, professional ID, claimed/released times, status | Preserves assignment history instead of overwriting one assignee field. A uniqueness rule allows one active assignment. |
-| `Appointment` | request ID, proposed by, start/end, status, version | Scheduling changes need their own agreement state and concurrency protection. |
-| `StatusHistory` | request ID, from/to states, actor, reason, timestamp | Provides a safe timeline and operational explanation independent of mutable current state. |
-| `AuditEvent` | actor, action, resource, correlation ID, before/after summary | Records privileged and security-relevant activity; it is append-only and broader than status history. |
-| `OutboxEvent` | event ID, aggregate ID/version, type, payload, publish state | Makes state and event creation atomic, avoiding a lost-message dual-write problem. |
-| `ProcessedEvent` | consumer, event ID, processed time | Makes at-least-once event redelivery safe. |
-| `NotificationAttempt` | event ID, channel, provider reference, attempt, result | Separates business success from delivery success and supports troubleshooting history. |
+| Customer | Create, correct, and submit a repair request. | Requires validation, draft editing, transactions, and clear API errors. |
+| Service professional | Search open work and claim one request. | Requires pagination, query design, concurrency control, and conflict handling. |
+| Availability service | Confirm that a professional is available before a claim. | Provides one controlled example of service communication, timeout, retry, circuit breaker, and fallback behavior. |
+| Developer/operator | Deploy, observe, and troubleshoot the application. | Requires health checks, logs, metrics, correlation IDs, and an AWS deployment path. |
 
-### Data rules that matter
+```mermaid
+flowchart LR
+    Customer -->|create and edit| Draft[DRAFT request]
+    Draft -->|submit| Open[OPEN request]
+    Professional -->|search| Open
+    Professional -->|claim| Assigned[ASSIGNED request]
+    Professional -. availability check .-> Availability[Availability service]
+    Operator -->|health, logs, metrics| Platform[Running platform]
+```
 
-- `ServiceRequest.version` and `Appointment.version` use optimistic locking.
-- Only one active `Assignment` may exist per request; enforce this in the database and domain code.
-- Exact location is not returned in open-request projections.
-- Audit and status histories are append-only.
-- Outbox and business state are written in one local transaction.
-- List endpoints use projections, stable sorting, and bounded pagination.
-- Indexes begin with measured access paths: customer/status/update time, open category/area/creation time, active assignment, appointment time, and unpublished outbox state.
-- Remote calls never occur while holding a database transaction or row lock.
+## 3. Project Scope
 
-## 10. API Design and Why These Endpoints Exist
+### Core business scope
 
-![API and event flow from user action through transaction, outbox, worker, and notification](assets/api-event-flow.svg)
+- Create a draft service request.
+- Read one request by its identifier.
+- Edit a draft using a version number so stale data cannot overwrite a newer change.
+- Submit a valid draft and make it visible as open work.
+- Search open requests by category with bounded pagination and stable sorting.
+- Claim an open request exactly once, even when professionals act concurrently.
+- Check professional availability through a small external-service contract.
+- Expose API documentation, health, metrics, and useful structured logs.
+- Package and deploy the application using a small set of core AWS services.
 
-The API is organized around business actions and resources, not database tables. A path should tell a reviewer what the user is trying to do.
+### Project boundary
 
-| Method and path | Real-world action | Why this endpoint shape | Important behavior and test example |
+- Synthetic identifiers and example data are used; no real personal information is stored.
+- The deliverable is a backend API and Swagger UI, not a polished frontend.
+- Payments, pricing, maps, routing, file uploads, appointments, ratings, and marketplace administration are outside the business problem being demonstrated.
+- The first deployment is one modular Spring Boot application and one relational database.
+
+The boundary keeps the project finishable while still producing evidence for Core Java, Spring Boot, database work, service communication, resilience, AWS, DevOps, system design, problem solving, and AI-assisted development.
+
+## 4. Functional Requirements With Real-Life Examples
+
+| ID | Requirement and real-life example | Why it exists | Verification example |
 | --- | --- | --- | --- |
-| `POST /v1/service-requests` | Start a draft repair request. | Collection `POST` creates a new resource and lets the server assign its ID. | Validate ownership; return `201` with `Location`. A test verifies a customer can create but a professional cannot impersonate one. |
-| `GET /v1/service-requests/{id}` | View one request. | The request is a stable addressable resource. Representation varies by authorization. | Owner sees full details; an unassigned professional sees a redacted view. |
-| `PATCH /v1/service-requests/{id}` | Edit part of a draft. | Partial update matches a form where users save one section at a time. | Require version/ETag and reject edits after submission. A stale version returns `409`. |
-| `POST /v1/service-requests/{id}/attachments` | Ask for a safe upload instruction. | Attachment is a child resource; the API registers metadata rather than proxying large bytes. | Test expiry, media type, size, checksum, and owner access. |
-| `POST /v1/service-requests/{id}/submission` | Submit the draft. | Submission is a business command with validation and side effects, not a generic status patch. | Require `Idempotency-Key`; persist `OPEN` and an outbox event atomically. |
-| `GET /v1/service-requests?status=OPEN&category=PLUMBING&page=0&size=20` | Search available work. | Filters and pagination belong on a collection query; a redacted projection prevents over-fetching. | Cap page size, use stable ordering, validate filters, and test query count. |
-| `POST /v1/service-requests/{id}/claim` | Claim a job. | Claim is an action with a concurrency rule; a generic update hides that invariant. | Two concurrent calls produce one `200` and one `409`. |
-| `POST /v1/service-requests/{id}/release` | Return an assigned job to the open queue. | Release has authorization and lifecycle rules distinct from delete or patch. | Only the active assignee can release before work starts; record a reason. |
-| `POST /v1/service-requests/{id}/appointment-proposals` | Propose a time. | Proposals have identity and history; resources support accept/reject and audit. | Reject past dates and stale request versions. |
-| `POST /v1/appointment-proposals/{id}/acceptance` | Accept a proposed time. | Acceptance is a command whose meaning is clearer than changing a client-owned status field. | Atomically accept the proposal and schedule the request. |
-| `POST /v1/service-requests/{id}/start` | Mark work in progress. | A named command expresses lifecycle intent and authorization. | Only the assignee can start a scheduled request. |
-| `POST /v1/service-requests/{id}/completion` | Complete work with notes. | Completion has required data and downstream effects, so it deserves an explicit contract. | Save completion and event together; notification failure cannot undo completion. |
-| `GET /v1/service-requests/{id}/history` | View a safe timeline. | History is a subordinate read model separate from current state. | Paginate, redact internal audit details, and verify chronological ordering. |
-| `GET /v1/operations/workflows/{correlationId}` | Investigate one workflow. | The correlation ID connects API, database, events, and provider calls. | Administrator only; sensitive values are masked and access is audited. |
-| `POST /v1/operations/dead-letters/{messageId}/replay` | Retry a verified failed message. | Replay is a privileged command, not a public broker operation. | Require a reason, limit replay, remain idempotent, and audit the operator. |
+| FR-01 | Create a draft. A customer starts a plumbing request and receives a generated request ID. | A server-owned ID gives the resource one stable address and lets the customer save work before publishing it. | A valid `POST` returns `201`; invalid category or blank description returns `400` and stores nothing. |
+| FR-02 | Read a request. The customer or demo user opens the saved request using its ID. | A separate read use case keeps HTTP mapping away from persistence entities and supports a clear not-found response. | Existing ID returns the DTO; unknown ID returns `404 REQUEST_NOT_FOUND`. |
+| FR-03 | Edit only a draft. The customer corrects the description before submitting it. | `@Version` prevents an older browser tab from silently overwriting a newer change. | Current version succeeds; stale version returns `409 STALE_VERSION`; an open request cannot be edited. |
+| FR-04 | Submit a complete draft. The finished plumbing request changes from `DRAFT` to `OPEN`. | Submission is a business command with validation, not an unrestricted status update. | Complete draft becomes `OPEN` in one transaction; incomplete draft returns a validation error; repeating submission is safe. |
+| FR-05 | Search open work. A plumber requests the first 20 open plumbing jobs. | Pagination bounds memory and response size; category filtering and indexes avoid scanning unrelated rows. | Repository/API tests verify category, status, stable order, maximum page size, and generated query count. |
+| FR-06 | Claim exactly once. Two professionals click claim for the same job. | The database, not timing assumptions in Java, must protect the one-active-assignment rule. | A coordinated concurrency test produces one success, one conflict, and one active assignment. |
+| FR-07 | Verify availability before claim. An unavailable professional cannot accept another job. | One small remote contract demonstrates service communication without splitting the whole application into microservices. | A mock service verifies the request contract; timeout and `5xx` tests verify bounded retry and circuit-breaker behavior. |
+| FR-08 | Expose operational evidence. A developer can determine why an API call failed. | A deployed system is incomplete if it cannot be observed and diagnosed. | Smoke tests verify health/readiness; logs contain a correlation ID; metrics expose request duration and claim conflicts. |
 
-### Why not use only CRUD endpoints?
+## 5. Measured Non-Functional Requirements
 
-`PATCH /service-requests/{id}` with `{ "status": "COMPLETED" }` would let clients bypass rules. Explicit commands such as `/claim`, `/start`, and `/completion` communicate intent, centralize authorization and transition rules, and make API tests readable.
+These are moderate targets for a demonstrable personal project, not claims of internet-scale traffic.
 
-### Error contract
+| ID | Target | Reason | Verification |
+| --- | --- | --- | --- |
+| NFR-01 Integrity | A stale edit never overwrites a newer edit, and only one active assignment exists per request. | Concurrency is the most important correctness risk in the workflow. | Optimistic-lock and simultaneous-claim integration tests. |
+| NFR-02 API latency | With a representative demo dataset, local p95 read/search latency stays below 300 ms. | It is measurable without inventing unrealistic scale. | Repeatable load-test script reports p50, p95, and p99. |
+| NFR-03 Resilience | The availability call has a short timeout; only transient read failures receive a bounded retry; repeated failures open a circuit. | Threads must not wait forever or create a retry storm. | Mocked latency and error tests assert timeout, attempt count, open circuit, and recovery. |
+| NFR-04 Maintainability | Domain and application code do not depend on controllers, JPA implementations, or HTTP clients. | Dependency direction makes the code explainable and testable. | Package/architecture tests and code review. |
+| NFR-05 Observability | Every request has a correlation ID, structured outcome log, health status, and basic API/JVM/database metrics. | Production troubleshooting needs evidence across the request path. | Actuator smoke tests and one documented troubleshooting exercise. |
+| NFR-06 Delivery | Build, tests, container creation, and deployment checks are repeatable. | DevOps evidence should be reproducible rather than a one-time manual success. | CI result, container smoke test, and deployment health check. |
+| NFR-07 Cost | The AWS demo uses one region, bounded resources, short log retention, tags, and a budget alert. | Learning infrastructure must not create uncontrolled cost. | AWS configuration review and budget notification test. |
 
-All errors use one problem-details structure containing HTTP status, stable application code, user-safe message, field violations, UTC timestamp, correlation ID, and trace ID. Stack traces and provider details are never returned.
+## 6. Use Cases and Lifecycle
 
-- `400 VALIDATION_FAILED` — missing category or invalid appointment time
-- `401 AUTHENTICATION_REQUIRED` — missing or expired token
-- `403 ACTION_NOT_ALLOWED` — wrong role or ownership
-- `404 REQUEST_NOT_FOUND` — absent or intentionally hidden resource
-- `409 REQUEST_ALREADY_CLAIMED` — concurrency conflict
-- `409 STALE_VERSION` — optimistic-lock conflict
-- `422 INVALID_STATE_TRANSITION` — attempting completion from `OPEN`
-- `503 DEPENDENCY_UNAVAILABLE` — required synchronous dependency unavailable
+### UC-01 Create and revise a draft
 
-## 11. Event Design and Transaction Boundaries
+- **Actor:** Customer
+- **Flow:** create → read → edit with the current version
+- **Alternative:** invalid data returns field errors; stale data returns a conflict
+- **Why it is valuable:** demonstrates REST, validation, DTO mapping, exceptions, JPA, and optimistic locking
 
-### Events
+### UC-02 Submit and discover work
 
-- `ServiceRequestOpened`
-- `ServiceRequestClaimed`
-- `ServiceRequestReleased`
-- `AppointmentScheduled`
-- `WorkStarted`
-- `WorkCompleted`
-- `ServiceRequestCancelled`
-- `AttachmentScanRequested`
-- `AttachmentAccepted` / `AttachmentRejected`
-- `NotificationRequested` / `NotificationDeliveryFailed`
+- **Actors:** Customer and professional
+- **Flow:** submit valid draft → request becomes open → professional searches by category
+- **Alternative:** incomplete draft remains a draft; invalid pagination returns a validation error
+- **Why it is valuable:** demonstrates domain rules, transactions, Streams/collections where appropriate, projections, pagination, indexes, and query analysis
 
-Every event includes event ID, aggregate ID, aggregate version, schema version, UTC timestamp, correlation ID, causation ID, and the minimum required payload.
+### UC-03 Claim safely
 
-### Why events are used selectively
+- **Actor:** Professional
+- **Flow:** request availability → verify the request is open → create assignment → return assigned state
+- **Alternative:** availability service is unavailable, professional is unavailable, or another professional wins the race
+- **Why it is valuable:** demonstrates service communication, resilience, concurrency, uniqueness, transaction boundaries, and clear error contracts
 
-Use a direct local call when the caller needs an immediate result and both modules are in one process. Use an event when the primary action has succeeded and secondary work can happen later, or when buffering and independent retry improve resilience.
+### Lifecycle
 
-**Synchronous:** validate draft, claim request, accept appointment. The user needs immediate success or conflict.
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT: customer creates
+    DRAFT --> DRAFT: customer edits with current version
+    DRAFT --> OPEN: customer submits valid request
+    OPEN --> ASSIGNED: available professional claims
+    ASSIGNED --> [*]: demonstrated project outcome
+```
 
-**Asynchronous:** scan attachment, send notification, update analytics. These operations may be slow and should not keep a request open.
+Only domain methods may perform these transitions. Controllers ask an application use case to act; they do not set status fields directly.
 
-### Critical completion sequence
+## 7. Architecture Decision: Modular Monolith First
+
+The project begins as a modular monolith, not as several independently deployed microservices.
+
+This is the appropriate starting point because:
+
+- one developer can build, test, debug, and deploy it by the presentation deadline;
+- request and assignment changes can use short local database transactions;
+- module boundaries still demonstrate service responsibility and dependency direction;
+- one real HTTP integration is enough to practise timeout, retry, circuit breaker, and fault handling;
+- a module can be extracted later when measurements or team ownership justify the operational cost.
+
+```mermaid
+flowchart TB
+    Client[Swagger UI / API client] --> API[REST adapters]
+
+    subgraph App[Modular Spring Boot application]
+        API --> RequestApp[Request application use cases]
+        API --> AssignmentApp[Assignment application use cases]
+        RequestApp --> RequestDomain[Request domain]
+        AssignmentApp --> AssignmentDomain[Assignment domain]
+        AssignmentApp --> AvailabilityPort[Availability port]
+        RequestApp --> RequestPort[Request repository port]
+        AssignmentApp --> AssignmentPort[Assignment repository port]
+    end
+
+    RequestJpa[JPA request adapter] --> RequestPort
+    AssignmentJpa[JPA assignment adapter] --> AssignmentPort
+    AvailabilityHttp[HTTP availability adapter] --> AvailabilityPort
+    RequestJpa --> DB[(PostgreSQL / H2 locally)]
+    AssignmentJpa --> DB
+    AvailabilityHttp --> External[Availability service stub]
+    App --> Ops[Actuator + structured logs + metrics]
+```
+
+### Why each component exists
+
+| Component | Responsibility | Design reason |
+| --- | --- | --- |
+| Request domain/module | Draft rules, validation, editing, submission, and lifecycle. | Centralizes business rules instead of spreading status changes across controllers. |
+| Assignment domain/module | Search and one-winner claim rules. | Claiming has different queries and concurrency rules from draft editing. |
+| Availability port and adapter | A small contract for a remote availability check. | The domain depends on an interface; HTTP and resilience configuration stay replaceable infrastructure details. |
+| JPA adapters | Map domain persistence needs to Hibernate/JPA. | Keeps persistence annotations and queries from determining application flow. |
+| REST adapters | Validate HTTP input and translate results/errors. | HTTP status and JSON are delivery concerns, not domain rules. |
+| Actuator and telemetry | Health, metrics, and troubleshooting evidence. | Deployment and production support are part of the project outcome. |
+
+### When extraction would be justified
+
+A module becomes a microservice only if it needs independent scaling, release cadence, fault isolation, or team ownership. Extraction would then require an explicit API contract, authentication, distributed tracing, versioning, and failure handling. Until such evidence exists, the local module boundary is simpler and safer.
+
+## 8. Key Data Model
+
+```mermaid
+erDiagram
+    SERVICE_REQUEST ||--o| ASSIGNMENT : "has active assignment"
+
+    SERVICE_REQUEST {
+        uuid id PK
+        uuid customer_id
+        string category
+        string description
+        string service_area
+        string status
+        long version
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    ASSIGNMENT {
+        uuid id PK
+        uuid service_request_id FK
+        uuid professional_id
+        string status
+        long version
+        timestamp claimed_at
+        timestamp released_at
+    }
+```
+
+### Why there are two entities
+
+- `ServiceRequest` owns the customer problem and its lifecycle. Its `version` supports optimistic locking during draft edits and state changes.
+- `Assignment` records who claimed the work. Keeping it separate makes the one-active-assignment database constraint explicit and preserves room for future assignment history without bloating the request row.
+
+### Important database decisions
+
+- Store enums as readable strings so rows are understandable during troubleshooting.
+- Use `@Version` to detect stale writes; never silently apply the last write.
+- Enforce one active assignment using both domain checks and a database uniqueness rule.
+- Index the actual search path: request status + category + creation time.
+- Use a DTO projection and bounded `Pageable` query for the open-work list.
+- Inspect generated SQL and an `EXPLAIN` plan before calling a query optimized.
+- Keep transactions short and never hold one open during the remote availability call.
+
+## 9. API Outline and Endpoint Reasons
+
+| Method and path | Purpose | Why this shape | Expected evidence |
+| --- | --- | --- | --- |
+| `POST /v1/service-requests` | Create a draft. | `POST` on the collection creates a server-identified resource. | `201 Created`, `Location` header, validation tests. |
+| `GET /v1/service-requests/{requestId}` | Read one request. | The ID identifies one stable resource. | DTO mapping and `404` handling. |
+| `PATCH /v1/service-requests/{requestId}` | Edit selected draft fields. | `PATCH` matches partial form correction; version is required to protect against stale updates. | Success with current version; `409` with stale version. |
+| `POST /v1/service-requests/{requestId}/submission` | Submit a draft. | Submission is a named business command with rules; clients must not freely patch status. | Valid lifecycle transition, transaction, safe repetition. |
+| `GET /v1/service-requests?status=OPEN&category=PLUMBING&page=0&size=20` | Search open work. | Filters and pagination belong to the collection query. | Stable sorting, capped size, projection, query-plan evidence. |
+| `POST /v1/service-requests/{requestId}/claim` | Claim an open request. | Claim is a command with availability, authorization, and concurrency rules. | One concurrent winner and clear conflict response. |
+| `GET /actuator/health` | Check application readiness. | Deployment infrastructure needs a machine-readable health signal. | Container and AWS health checks. |
+| `/swagger-ui.html` | Explore the API. | A demonstrable project needs readable, executable API documentation. | Endpoint descriptions, examples, and response codes. |
+
+### Why command endpoints are used
+
+A generic `PATCH` containing `{ "status": "ASSIGNED" }` would allow a client to bypass availability and concurrency rules. `/submission` and `/claim` state the business intention, let one use case enforce all rules, and make tests easier to read.
+
+### Standard error response
+
+Every failure returns a consistent problem-details response with HTTP status, stable application code, safe message, field violations when relevant, timestamp, and correlation ID.
+
+- `400 VALIDATION_FAILED`
+- `404 REQUEST_NOT_FOUND`
+- `409 STALE_VERSION`
+- `409 REQUEST_ALREADY_CLAIMED`
+- `422 INVALID_STATE_TRANSITION`
+- `503 AVAILABILITY_SERVICE_UNAVAILABLE`
+
+## 10. Critical Sequences and Transaction Boundaries
+
+### Draft editing with optimistic locking
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant API as Request API
+    participant App as Update use case
+    participant DB as Database
+    Customer->>API: PATCH request + version 2
+    API->>App: validated command
+    App->>DB: load request
+    App->>App: require DRAFT and version 2
+    App->>DB: update where version = 2
+    DB-->>App: saved as version 3
+    App-->>Customer: 200 request + version 3
+    Note over App,DB: A second update using version 2 receives 409
+```
+
+### Concurrent claim with remote availability
 
 ```mermaid
 sequenceDiagram
     actor Professional
-    participant API as Request API
-    participant DB as Relational Database
-    participant Relay as Outbox Relay
-    participant Queue as Event Queue
-    participant Worker as Notification Worker
-    participant Provider as Notification Provider
-    Professional->>API: POST completion + request version
-    API->>DB: Begin transaction
-    API->>DB: Verify assignee and IN_PROGRESS state
-    API->>DB: Save COMPLETED + history + outbox event
-    API->>DB: Commit
-    API-->>Professional: 200 Completed
-    Relay->>DB: Read unpublished events
-    Relay->>Queue: Publish WorkCompleted
-    Queue-->>Worker: Deliver at least once
-    Worker->>DB: Check processed event ID
-    Worker->>Provider: Send notification with timeout
-    Provider-->>Worker: Success or transient failure
-    Worker->>DB: Save attempt and processed state
+    participant API as Claim API
+    participant Availability as Availability service
+    participant App as Claim use case
+    participant DB as Database
+    Professional->>API: POST claim
+    API->>Availability: GET availability (timeout + breaker)
+    Availability-->>API: available
+    API->>App: claim command
+    App->>DB: begin short transaction
+    App->>DB: verify OPEN and insert active assignment
+    alt first professional
+        DB-->>App: commit
+        App-->>Professional: 200 ASSIGNED
+    else another professional already claimed
+        DB-->>App: uniqueness/version conflict
+        App-->>Professional: 409 REQUEST_ALREADY_CLAIMED
+    end
 ```
 
-**Why this sequence?** The business transaction finishes before contacting the provider. If the provider is down, the job remains completed and notification retries independently. The outbox prevents a crash between commit and publication from losing the event.
+The remote call occurs before the local transaction begins. A slow dependency therefore does not hold a database connection or lock while waiting.
 
-## 12. Failure Scenarios and Resilience Decisions
+## 11. Failure Scenarios and Resilience Decisions
 
-| Failure scenario | User-visible behavior | Design response | Verification example |
+| Scenario | User-visible result | Design response | Test |
 | --- | --- | --- | --- |
-| Customer retries submission after timeout | The same request ID is returned. | Persist idempotency key and result with a unique constraint. | Fire concurrent identical requests and assert one aggregate/event. |
-| Two professionals claim one request | One wins; the other sees a clear conflict. | Conditional update or optimistic lock plus database constraint. | Coordinate threads with a barrier and verify exactly one success. |
-| File scanner is unavailable | Request remains open but attachment shows `SCAN_PENDING`; access is blocked. | Queue scan work, retry transient failures, dead-letter exhausted work. | Stop the scanner and verify no API thread waits indefinitely. |
-| Notification provider times out | Core action succeeds; delivery retries later. | Timeout, bounded backoff with jitter, circuit breaker, DLQ. | Inject latency and verify attempt count and circuit metrics. |
-| Database is slow | Requests fail within a bound instead of exhausting every thread. | Query timeouts, connection limits, slow-query metrics, load shedding. | Delay a query and observe timeout, pool use, and alert. |
-| Event is delivered twice | Only one notification or projection update is created. | Processed-event uniqueness and idempotent handler. | Deliver one event ID repeatedly and compare effects. |
-| Worker crashes after provider success but before acknowledgement | Redelivery does not corrupt core state. | Provider idempotency key where supported; attempt history otherwise. | Kill the worker at the boundary and verify controlled behavior. |
-| Bad message repeatedly fails | Message is quarantined and visible to operations. | Retry classification, attempt limit, DLQ, replay guard. | Send invalid schema and verify it is not retried forever. |
+| Old browser tab edits a draft | Clear stale-version conflict. | `@Version`, domain version check, and `409`. | Two updates use the same original version; only one succeeds. |
+| Two professionals claim together | One succeeds and one receives a conflict. | Short transaction, optimistic locking, and uniqueness constraint. | Threads start at a barrier; assert one active assignment. |
+| Availability call is slow | Claim fails within a known time. | Client timeout; no database transaction is open while waiting. | Mock response delay exceeds the configured timeout. |
+| Availability service returns transient `5xx` | A small number of attempts occur, then a safe failure. | Retry only the idempotent availability read, using bounded backoff. | Assert exact attempt count and total duration bound. |
+| Availability service keeps failing | New calls fail quickly until recovery is tested. | Circuit breaker protects threads and the dependency. | Drive the breaker open, assert fast failure, then verify half-open recovery. |
+| Search query becomes slow | Dashboard/logs reveal the endpoint and query. | Bounded pagination, index, query metric, slow-query logging, and plan inspection. | Representative dataset plus latency and SQL-plan check. |
+| Application instance stops | Health check fails and traffic is moved/restarted. | Stateless container and load-balancer health check. | Stop one task and observe replacement without data loss. |
 
-### Pattern explanations
+### Pattern meanings in this project
 
-- **Timeout:** Bounds how long a thread waits. A retry without a timeout can still wait forever.
-- **Retry:** Handles transient failure only. Use few attempts, exponential backoff, and jitter; never retry validation or authorization errors.
-- **Circuit breaker:** Stops calls when a dependency repeatedly fails, protecting threads and preventing retry storms.
-- **Bulkhead:** Separates worker, thread, or connection capacity so slow notifications cannot consume all API resources.
-- **Idempotency:** Makes repetition safe. It is required before retrying state-changing work.
-- **Dead-letter queue:** Holds messages that exceeded retries so investigation does not block healthy work.
-- **Optimistic locking:** Detects a stale update without long database locks; it fits low-contention scheduling.
+- **Timeout:** limits how long the availability HTTP call may occupy a thread.
+- **Retry:** repeats only a transient, idempotent availability read; it never repeats a database claim command.
+- **Circuit breaker:** temporarily stops calls after repeated failures, then probes recovery.
+- **Optimistic locking:** detects stale changes without holding long database locks.
+- **Database constraint:** provides the final guarantee that two active assignments cannot exist.
+- **Fallback:** returns a clear service-unavailable result; it never invents that an unknown professional is available.
 
-## 13. Verification Strategy Explained
+## 12. Verification Strategy
 
-| Test type | What it proves here | Concrete example | What it does not replace |
-| --- | --- | --- | --- |
-| Unit test | Pure domain rules behave correctly. | Every lifecycle transition and scheduling overlap rule. | Database constraints or HTTP serialization. |
-| Architecture test | Module dependencies follow intended direction. | Scheduling cannot import an internal Request repository. | Runtime integration behavior. |
-| Repository test | Mappings, queries, locks, constraints, and pagination work with a real database. | Active-assignment constraint and open-request projection. | Full API authorization. |
-| API integration test | Routing, validation, security, transactions, and errors work together. | Wrong owner gets `403`; stale ETag gets `409`. | Provider behavior under load. |
-| Contract test | Producer and consumer agree on schemas. | Notification consumer accepts `WorkCompleted`. | End-to-end workflow correctness. |
-| End-to-end test | A representative journey works across components. | Create → submit → claim → schedule → start → complete → notify. | Exhaustive edge cases. |
-| Concurrency test | Invariants survive simultaneous operations. | Twenty claim attempts produce one assignee. | Sustained performance capacity. |
-| Load test | Latency, throughput, pools, and queues meet targets. | Mixed 50 read/25 write RPS with p95 report. | Business-rule correctness. |
-| Failure-injection test | The system degrades and recovers as designed. | Provider timeout opens a circuit while completion remains successful. | Disaster recovery. |
-| Recovery exercise | Backup, restore, RPO, and RTO are achievable. | Restore into a clean environment and verify counts/checksums. | Normal rollback. |
-| Security test | Ownership, roles, secrets, uploads, and outputs are protected. | Unassigned professional never receives exact location. | Human threat modeling. |
+| Test type | What it proves | Project example |
+| --- | --- | --- |
+| Unit test | Pure Java rules and typed exceptions are correct. | Draft validation and allowed lifecycle transitions. |
+| Repository test | JPA mapping, query, version, constraint, and pagination work against a real database. | Open-request projection and one-active-assignment rule. |
+| API integration test | Validation, controller mapping, transaction behavior, and error responses work together. | Create/read/edit/submit/search/claim journey. |
+| Concurrency test | Correctness survives simultaneous access. | Multiple claim attempts create exactly one winner. |
+| Resilience test | HTTP client timeout, retry, and circuit breaker use the intended policy. | Mock availability service delays and `5xx` responses. |
+| Architecture test | Modules follow dependency direction. | Domain packages cannot import web or persistence adapters. |
+| Load/query test | Measured latency and query behavior meet the modest target. | Paginated open-work search on representative data. |
+| Deployment smoke test | The packaged application starts and serves required endpoints. | Container health, Swagger, create, search, and claim checks. |
 
-### Example: how FR-07 is verified
+### Claim verification example
 
-1. Store one `OPEN` request in the real test database.
-2. Start multiple threads at a barrier so they claim at nearly the same time.
-3. Let each request use a different authenticated professional.
-4. Verify exactly one HTTP success and all other responses are conflicts.
-5. Verify one active assignment, one `ASSIGNED` transition, and one outbox event.
-6. Verify the winning professional is returned by later reads.
+1. Store one `OPEN` request in the integration database.
+2. Configure the availability stub to return available for each professional.
+3. Start several claim requests from a synchronization barrier.
+4. Verify exactly one success and conflicts for the other callers.
+5. Verify the database contains one active assignment and the request is `ASSIGNED`.
+6. Read the request again and verify the winning professional is returned.
 
-This proves the API, authorization, transaction, locking, uniqueness constraint, and event creation together—not just one Java method.
+This test proves the API, use case, transaction, JPA mapping, optimistic lock, and database constraint together.
 
-## 14. Cloud Deployment and Observability
+## 13. AWS Deployment and Observability
 
 ```mermaid
 flowchart TB
-    user[Customer / Professional / Operator] --> edge[DNS + TLS + web filtering]
-    edge --> lb[Load balancer / API entry]
-    lb --> app1[Application instance A]
-    lb --> app2[Application instance B]
-    app1 & app2 --> db[(Managed relational database)]
-    app1 & app2 --> objects[(Encrypted object storage)]
-    app1 & app2 --> queue[(Managed queues + DLQ)]
-    queue --> worker1[Worker instance A]
-    queue --> worker2[Worker instance B]
-    app1 & app2 & worker1 & worker2 --> telemetry[Logs + metrics + traces]
-    telemetry --> alerts[Dashboards + alerts]
+    User[Swagger / API client] --> ALB[Application Load Balancer]
+    ALB --> ECS[ECS Fargate task<br/>Spring Boot container]
+    ECS --> RDS[(RDS PostgreSQL)]
+    ECS --> Availability[Availability service stub/API]
+    ECR[ECR container registry] --> ECS
+    Secrets[Secrets Manager] --> ECS
+    ECS --> CW[CloudWatch logs and metrics]
+    ALB --> CW
+    RDS --> CW
+    CW --> Alarm[Dashboard and alarms]
+    CI[CI pipeline] --> ECR
+    CI --> ECS
 ```
 
-### Why these infrastructure components?
+### Why these AWS components
 
-- **Load balancer/API entry:** distributes traffic and creates one controlled public entry.
-- **Stateless application instances:** survive an instance failure and scale horizontally; sessions do not live in memory.
-- **Managed relational database:** fits transactional workflow and relational queries better than choosing NoSQL only for cloud familiarity.
-- **Object storage:** fits large, durable attachments and time-limited direct upload.
-- **Managed queue:** buffers slow work, scales workers independently, and supports retry and dead-letter handling.
-- **Secret and key management:** avoids credentials in source code or container images.
-- **Central telemetry:** connects customer impact to API, database, queue, worker, and provider evidence.
+- **ECR:** stores one versioned application image.
+- **ECS Fargate:** runs the container without managing EC2 hosts and supports health-based replacement.
+- **Application Load Balancer:** provides one controlled entry point and checks application health.
+- **RDS PostgreSQL:** provides managed relational storage for transactions, constraints, indexes, and backups.
+- **Secrets Manager:** keeps database credentials outside source code and container images.
+- **CloudWatch:** centralizes logs, metrics, dashboards, and alarms for troubleshooting.
 
-### Telemetry
+### Operational signals
 
-- Request rate, error rate, and duration per endpoint
-- JVM memory, garbage collection, thread pools, and executors
-- Database pool use, query latency, conflicts, locks, and slow queries
-- Outbox backlog, queue depth, oldest message age, retries, and dead letters
-- Circuit state and dependency timeout rate
-- Requests created, claim conflicts, time-to-assignment, cancellations, completions, and notification outcomes
-- Correlation and trace IDs from HTTP through event consumer and provider
+- HTTP request count, duration, and error rate by endpoint
+- JVM memory, garbage collection, and thread use
+- database connection-pool use and query latency
+- optimistic-lock and claim-conflict counts
+- availability-client timeout, retry, and circuit state
+- application readiness and deployment health
+- correlation ID in each request outcome log
 
-### Initial alerts and runbooks
+### Small troubleshooting exercise
 
-- API p95 latency or error-rate increase
-- Database pool saturation or slow-query growth
-- Oldest queue message exceeds target
-- Outbox relay stops publishing
-- Dead-letter message appears
-- Circuit remains open
-- Deployment health check fails
-- Backup or restore verification fails
+If claim requests begin returning `503`, follow one correlation ID, check the availability-client timeout metric and circuit state, confirm whether the database transaction began, inspect dependency logs, and verify recovery after the circuit moves to half-open. This turns monitoring into an explainable production-support scenario.
 
-## 15. Incremental Implementation Roadmap
+## 14. Incremental Implementation Plan
 
-| Phase | Deliverable | Why this order | Gap evidence |
-| --- | --- | --- | --- |
-| 0 Scope and design | Requirements, diagrams, trade-offs, and backlog | Prevents technology-first implementation. | System-design reasoning and communication |
-| 1 Domain foundation | Modules, lifecycle, validation, exceptions, unit/architecture tests | Business rules should be correct before infrastructure. | Core Java, streams, exceptions, Spring DI |
-| 2 Persistence and REST | Migrations, JPA, repositories, locks, projections, APIs | Creates a usable vertical slice and real transaction behavior. | JPA/Hibernate, transactions, query optimization |
-| 3 Async workflow | Outbox, worker, scanning, notifications, idempotent consumers | Adds async behavior after core state is stable. | Messaging, multithreading, concurrency |
-| 4 Resilience | Timeouts, retry, breaker, bulkheads, DLQ, failure tests | Patterns solve observable failure cases. | Microservice resilience and troubleshooting |
-| 5 Cloud and delivery | Containers, IaC, CI/CD, managed data/queue/storage, security | Deployment follows requirements instead of guessing resources. | Cloud services, DevOps, integrations |
-| 6 Operations | Dashboards, alerts, runbooks, load, restore, rollback, game day | Readiness is demonstrated with evidence. | Monitoring and advanced problem solving |
+```mermaid
+flowchart LR
+    P1[1. Foundation<br/>domain + exceptions] --> P2[2. Draft API<br/>create + read + edit]
+    P2 --> P3[3. Workflow<br/>submit + search]
+    P3 --> P4[4. Safe claim<br/>concurrency + availability]
+    P4 --> P5[5. Operations<br/>Actuator + logs + tests]
+    P5 --> P6[6. Delivery<br/>container + AWS]
+```
 
-## 16. Gap-to-Project Traceability
+| Phase | Deliverable | Gap evidence |
+| --- | --- | --- |
+| 1 Foundation | Domain objects, enums, collections, validation, typed exceptions, Spring DI. | Core Java and Spring Boot fundamentals. |
+| 2 Draft API | Create, read, versioned edit, JPA repositories, standardized errors, Swagger. | REST, exception handling, JPA/Hibernate, transactions. |
+| 3 Workflow | Submission, paginated category search, indexes, SQL/query-plan review. | Business implementation and query optimization. |
+| 4 Safe claim | Concurrent claim test and availability HTTP adapter with timeout, retry, and circuit breaker. | Multithreading/concurrency, service communication, fault tolerance. |
+| 5 Operations | Actuator, correlation IDs, structured logs, metrics, test evidence, troubleshooting note. | Monitoring, debugging, validation, problem solving. |
+| 6 Delivery | Container, CI checks, AWS deployment, dashboard, alarm, and smoke test. | AWS, DevOps, integration, and production troubleshooting. |
 
-| Development area | Concrete evidence the project will produce |
+Each phase ends with compiling code and focused tests. This makes commits small, explanations clear, and failures easy to isolate.
+
+## 15. Gap-to-Project Traceability
+
+| Development gap | Concrete evidence in this project |
 | --- | --- |
-| Core Java | Domain collections/streams, immutable values, typed exceptions, concurrent claim tests, bounded executors |
-| Spring Boot | Constructor injection, configuration properties, validation, REST, problem handling, lifecycle-aware workers |
-| Microservice concepts | Boundaries, contracts, outbox, idempotent consumers, sync/async choice, retry, timeout, breaker, DLQ |
-| Database | JPA, migrations, ACID boundaries, optimistic locking, constraints, projections, pagination, query plans |
-| Cloud | Private tiers, managed compute, database, object storage, queues, identity, secrets, monitoring |
-| DevOps | Immutable build, CI, IaC, safe migration, health-based deployment, rollback, drift and cost controls |
-| Problem solving | ADRs, NFRs, trade-offs, failure injection, correlation-based investigation, runbooks |
-| AI-assisted development | Source-backed design, recorded changes, human review, compilation/tests, accepted-output explanation |
+| Core Java | Enums and value rules, collections/Streams in focused transformations, typed exceptions, thread-coordinated concurrency test. |
+| Spring Boot | Constructor injection, bean configuration, validation, REST controllers, centralized exception handling, Actuator. |
+| Microservice concepts | Clear module/service boundary, one HTTP contract, timeout, bounded retry, circuit breaker, and explicit failure response. |
+| Database | JPA/Hibernate mapping, local transactions, optimistic locking, uniqueness, pagination, indexes, generated SQL and query-plan review. |
+| AWS | ECR, ECS Fargate, ALB, RDS, Secrets Manager, CloudWatch, health checks, dashboard, and alarm. |
+| DevOps and integrations | Repeatable build/test, container image, CI deployment path, smoke test, configuration, and rollback-ready image versions. |
+| System design | Requirements, lifecycle, component reasons, API reasons, data model, sequences, trade-offs, and measurable quality goals. |
+| Advanced problem solving | Concurrent-claim invariant, stale-update behavior, dependency failure tests, and correlation-based troubleshooting. |
+| Hands-on coding | Small commits that implement named requirements and tests, followed by a clear explanation of the approach. |
+| AI-assisted development | AI may help generate or review code, but every change is inspected, compiled, tested, and explained by the developer. |
 
-## 17. Design Principles Followed
+## 16. Design Principles and Trade-offs
 
-- **Start from user outcomes, not services.** Components exist because responsibilities and failure modes differ.
-- **Keep the first architecture simple.** A modular monolith is easier to deliver and still teaches boundaries.
-- **Make invalid states difficult to represent.** Lifecycle rules live in domain code, not scattered assignments.
-- **Keep transactions local and short.** No remote calls while a database transaction is open.
-- **Prefer explicit contracts.** APIs and events express business intent and are versioned.
-- **Expect duplication and failure.** Idempotency, timeouts, retry limits, and observability are designed in.
-- **Protect data at every representation.** Ownership and redaction apply to APIs, logs, events, and operations views.
-- **Measure before optimizing or splitting.** Load, latency, queue age, conflicts, and deployment needs justify change.
-- **Test the reason for each choice.** Concurrency, resilience, security, and recovery need integration evidence.
-- **Preserve explainability.** Every major decision states the problem, choice, trade-off, and verification path.
+- **Start with the user problem.** Every class, endpoint, and AWS service must support a named requirement.
+- **Keep the first architecture simple.** A modular monolith is sufficient until measurement justifies distribution.
+- **Make invalid transitions difficult.** Domain methods own lifecycle changes.
+- **Keep transactions short.** Never wait for an HTTP dependency while holding a database transaction.
+- **Use the database for final integrity.** Java checks improve messages; constraints protect against races.
+- **Retry selectively.** Retry an idempotent availability read, never the claim write itself.
+- **Measure before optimizing.** Use SQL, query plans, latency percentiles, and metrics rather than assumptions.
+- **Keep adapters replaceable.** Business code depends on repository and availability interfaces.
+- **Prefer explainable evidence.** Each design choice has a reason, failure scenario, and verification method.
 
-## 18. Risks and Trade-offs
+| Decision | Benefit | Trade-off and control |
+| --- | --- | --- |
+| Modular monolith | Fast delivery, local transactions, simple debugging. | Boundaries could erode; package rules and architecture tests protect them. |
+| Relational database | Strong transactions, constraints, and useful workflow queries. | Queries require indexes and measurement; repository tests and plans provide evidence. |
+| Optimistic locking | Prevents lost updates without long locks. | Users may receive conflicts; API returns a clear refresh/retry response. |
+| One remote integration | Demonstrates realistic resilience without many deployments. | The stub is intentionally small; its contract and failure tests are explicit. |
+| Explicit command endpoints | Business intention and rules are visible. | Adds a few paths beyond CRUD; consistent naming and Swagger make them understandable. |
 
-| Decision | Benefit | Cost or risk | Mitigation |
-| --- | --- | --- | --- |
-| Modular monolith first | Fast development, simple transactions, easy debugging | Boundaries may erode | Architecture tests, module APIs, schema ownership, ADR reviews |
-| Relational database | Strong transactions and workflow queries | Scaling writes needs care | Measured indexes, short transactions, connection limits |
-| Async secondary work | Fast responses and failure isolation | Eventual consistency and duplicates | Pending states, idempotency, outbox, reconciliation, telemetry |
-| Optimistic locking | Efficient for low contention | Users may see conflicts | Clear refresh/retry path and conflict metrics |
-| Explicit command endpoints | Clear intent and authorization | More endpoints than CRUD | Consistent naming and generated documentation |
-| Synthetic data only | Safe personal repository | Less realistic integrations | Scenario fixtures and provider simulators |
+## 17. Definition of Done
 
-## 19. Open Architecture Decisions
-
-- ADR-001 Module packaging and dependency enforcement
-- ADR-002 Database schema ownership inside the modular monolith
-- ADR-003 Queue topology, ordering, visibility timeout, and dead-letter policy
-- ADR-004 Identity provider and local test authentication
-- ADR-005 Object upload, scan, and safe-download lifecycle
-- ADR-006 Outbox relay and event schema evolution
-- ADR-007 Observability stack and asynchronous trace propagation
-- ADR-008 Evidence threshold for extracting the first microservice
-
-## 20. Definition of Done for the Design Phase
-
-- A non-specialist can explain the problem, actors, and workflow.
-- Each functional requirement has a real-life example, reason, and verification approach.
-- Non-functional requirements are measurable and intentionally modest.
-- Lifecycle, architecture, data, API/event flow, deployment, and roadmap are visible.
-- Every component, entity, endpoint, event boundary, and resilience pattern answers “why?”
-- The modular-monolith decision and microservice extraction criteria are explicit.
-- Failure scenarios include user impact, response, and test evidence.
-- Cloud and observability choices trace back to requirements.
-- Technical development gaps map to future implementation evidence.
-- No production implementation or real personal data is included.
+- The create → read/edit → submit → search → claim journey works through Swagger.
+- Invalid input, missing data, stale versions, invalid states, and claim conflicts return consistent errors.
+- JPA mappings, transactions, optimistic locking, uniqueness, pagination, and search indexes have tests.
+- A concurrency test proves one professional wins a contested claim.
+- The availability adapter demonstrates timeout, bounded retry, circuit breaker, and recovery tests.
+- Health, correlation logs, metrics, and a troubleshooting example are available.
+- The application builds as a container and has a documented AWS deployment path using the selected core services.
+- CI or a repeatable command runs the full verification suite.
+- The developer can explain why each module, entity, endpoint, resilience rule, and AWS component exists.
