@@ -1,0 +1,67 @@
+package com.example.awstraining.request.infrastructure.web;
+
+import com.example.awstraining.request.domain.ServiceRequestStatus;
+import com.example.awstraining.request.infrastructure.persistence.SpringDataServiceRequestRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Exercises draft creation through HTTP, application orchestration, JPA, and H2.
+ *
+ * @author Mehmet Aksit
+ * @since 2026-12-18
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class ServiceRequestApiIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private SpringDataServiceRequestRepository repository;
+
+    @Test
+    void shouldPersistTheDraftThroughTheCompleteApplicationFlow() throws Exception {
+        repository.deleteAll();
+        UUID customerId = UUID.randomUUID();
+
+        mockMvc.perform(post("/v1/service-requests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "customerId": "%s",
+                                  "category": "HEATING",
+                                  "description": "The heater stops after a few minutes.",
+                                  "area": "Tempe"
+                                }
+                                """.formatted(customerId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customerId").value(customerId.toString()))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+
+        assertEquals(1, repository.count());
+        assertEquals(ServiceRequestStatus.DRAFT, repository.findAll().getFirst().getStatus());
+    }
+
+    @Test
+    void shouldPublishTheCreateOperationInOpenApi() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/v1/service-requests'].post.summary")
+                        .value("Create a service-request draft"));
+    }
+}
