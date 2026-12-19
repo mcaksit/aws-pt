@@ -99,6 +99,19 @@ public class ServiceRequest {
     }
 
     /**
+     * Replaces the customer-editable fields while the request is still private.
+     * Status and ownership are intentionally excluded so a generic edit cannot bypass lifecycle rules.
+     */
+    public void editDraft(ServiceCategory category, String description, String area) {
+        if (status != ServiceRequestStatus.DRAFT) {
+            throw new DraftModificationNotAllowedException(status);
+        }
+        this.category = Objects.requireNonNull(category, "category must not be null");
+        this.description = requireText(description, "description");
+        this.area = requireText(area, "area");
+    }
+
+    /**
      * Publishes a draft so eligible service professionals can discover it.
      */
     public void submit() {
