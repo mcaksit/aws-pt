@@ -1,7 +1,7 @@
 package com.example.awstraining.shared.infrastructure.web;
 
 import com.example.awstraining.assignment.application.ServiceRequestNotAvailableException;
-import com.example.awstraining.assignment.application.ServiceRequestNotFoundException;
+import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

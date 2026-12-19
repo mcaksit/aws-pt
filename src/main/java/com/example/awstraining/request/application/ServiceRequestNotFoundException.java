@@ -1,9 +1,10 @@
-package com.example.awstraining.assignment.application;
+package com.example.awstraining.request.application;
 
 import java.util.UUID;
 
 /**
- * Indicates that the claim use case cannot find the requested work item.
+ * Indicates that an application use case cannot find the requested service request.
+ * The exception belongs to the request module because multiple modules may look up this resource.
  *
  * @author Mehmet Aksit
  * @since 2026-12-17

@@ -2,8 +2,8 @@ package com.example.awstraining.assignment.infrastructure.web;
 
 import com.example.awstraining.assignment.application.ClaimServiceRequestService;
 import com.example.awstraining.assignment.application.ServiceRequestNotAvailableException;
-import com.example.awstraining.assignment.application.ServiceRequestNotFoundException;
 import com.example.awstraining.assignment.domain.Assignment;
+import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.shared.infrastructure.web.GlobalApiExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

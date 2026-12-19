@@ -1,5 +1,6 @@
 package com.example.awstraining.assignment.application;
 
+import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.assignment.application.port.AssignmentRepository;
 import com.example.awstraining.assignment.domain.Assignment;
 import com.example.awstraining.request.application.port.ServiceRequestRepository;
