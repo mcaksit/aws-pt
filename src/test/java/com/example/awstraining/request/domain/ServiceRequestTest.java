@@ -41,6 +41,28 @@ class ServiceRequestTest {
     }
 
     @Test
+    void shouldEditCustomerFieldsWhileRequestIsDraft() {
+        ServiceRequest request = newDraft();
+
+        request.editDraft(ServiceCategory.HEATING, "The heater stops after five minutes.", "Mesa");
+
+        assertThat(request.getCategory()).isEqualTo(ServiceCategory.HEATING);
+        assertThat(request.getDescription()).isEqualTo("The heater stops after five minutes.");
+        assertThat(request.getArea()).isEqualTo("Mesa");
+    }
+
+    @Test
+    void shouldRejectEditingAfterSubmission() {
+        ServiceRequest request = newDraft();
+        request.submit();
+
+        assertThatThrownBy(() -> request.editDraft(
+                ServiceCategory.HEATING, "Updated description", "Mesa"))
+                .isInstanceOf(DraftModificationNotAllowedException.class)
+                .hasMessage("Service request cannot be edited while in OPEN status");
+    }
+
+    @Test
     void shouldRejectSubmittingAnOpenRequestAgain() {
         ServiceRequest request = newDraft();
         request.submit();

@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,7 +67,9 @@ class ServiceRequestApiIntegrationTest {
                 .andExpect(jsonPath("$.paths['/v1/service-requests'].post.summary")
                         .value("Create a service-request draft"))
                 .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}'].get.summary")
-                        .value("Get a service request"));
+                        .value("Get a service request"))
+                .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}'].patch.summary")
+                        .value("Edit a service-request draft"));
     }
 
     @Test
@@ -82,5 +85,36 @@ class ServiceRequestApiIntegrationTest {
                 .andExpect(jsonPath("$.requestId").value(saved.getId().toString()))
                 .andExpect(jsonPath("$.category").value("APPLIANCE"))
                 .andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
+    void shouldPersistAnUpdateAndRejectTheOldVersion() throws Exception {
+        ServiceRequest saved = repository.saveAndFlush(ServiceRequest.draft(
+                UUID.randomUUID(),
+                ServiceCategory.PLUMBING,
+                "The kitchen tap is leaking.",
+                "Tempe"));
+
+        String updateBody = """
+                {
+                  "version": 0,
+                  "category": "HEATING",
+                  "description": "The heater stops after five minutes.",
+                  "area": "Mesa"
+                }
+                """;
+
+        mockMvc.perform(patch("/v1/service-requests/{requestId}", saved.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("HEATING"))
+                .andExpect(jsonPath("$.version").value(1));
+
+        mockMvc.perform(patch("/v1/service-requests/{requestId}", saved.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_VERSION"));
     }
 }

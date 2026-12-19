@@ -3,6 +3,9 @@ package com.example.awstraining.request.infrastructure.web;
 import com.example.awstraining.request.application.CreateServiceRequestService;
 import com.example.awstraining.request.application.GetServiceRequestService;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
+import com.example.awstraining.request.application.StaleServiceRequestVersionException;
+import com.example.awstraining.request.application.UpdateServiceRequestService;
+import com.example.awstraining.request.domain.DraftModificationNotAllowedException;
 import com.example.awstraining.request.domain.ServiceCategory;
 import com.example.awstraining.request.domain.ServiceRequest;
 import com.example.awstraining.request.domain.ServiceRequestStatus;
@@ -23,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +49,9 @@ class ServiceRequestControllerTest {
 
     @MockitoBean
     private GetServiceRequestService getService;
+
+    @MockitoBean
+    private UpdateServiceRequestService updateService;
 
     @Test
     void shouldCreateADraftAndReturnItsLocation() throws Exception {
@@ -127,6 +134,56 @@ class ServiceRequestControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
+    @Test
+    void shouldUpdateADraft() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        ServiceRequest updated = mockRequest(requestId, UUID.randomUUID());
+        when(updated.getCategory()).thenReturn(ServiceCategory.HEATING);
+        when(updated.getDescription()).thenReturn("The heater stops after five minutes.");
+        when(updateService.update(any())).thenReturn(updated);
+
+        mockMvc.perform(patch("/v1/service-requests/{requestId}", requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateBody(0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("HEATING"))
+                .andExpect(jsonPath("$.description").value("The heater stops after five minutes."));
+    }
+
+    @Test
+    void shouldReturnConflictForAStaleVersion() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        when(updateService.update(any()))
+                .thenThrow(new StaleServiceRequestVersionException(requestId, 0, 1));
+
+        mockMvc.perform(patch("/v1/service-requests/{requestId}", requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateBody(0)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityAfterDraftState() throws Exception {
+        when(updateService.update(any()))
+                .thenThrow(new DraftModificationNotAllowedException(ServiceRequestStatus.OPEN));
+
+        mockMvc.perform(patch("/v1/service-requests/{requestId}", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUpdateBody(0)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_STATE_TRANSITION"));
+    }
+
+    @Test
+    void shouldValidateDraftUpdateFields() throws Exception {
+        mockMvc.perform(patch("/v1/service-requests/{requestId}", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":-1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
     private static String validBody(UUID customerId) {
         return """
                 {
@@ -149,5 +206,16 @@ class ServiceRequestControllerTest {
         when(request.getCreatedAt()).thenReturn(Instant.parse("2026-12-19T12:00:00Z"));
         when(request.getUpdatedAt()).thenReturn(Instant.parse("2026-12-19T12:00:00Z"));
         return request;
+    }
+
+    private static String validUpdateBody(long version) {
+        return """
+                {
+                  "version": %d,
+                  "category": "HEATING",
+                  "description": "The heater stops after five minutes.",
+                  "area": "Mesa"
+                }
+                """.formatted(version);
     }
 }
