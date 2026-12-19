@@ -55,6 +55,22 @@ GET /v1/service-requests/{requestId}
 
 The endpoint returns `200 OK` for an existing request, `404 Not Found` for an unknown request, and the shared error contract for malformed identifiers. Authentication-based ownership and field redaction are planned for the security increment.
 
+Edit a draft using the version returned by the latest read:
+
+```http
+PATCH /v1/service-requests/{requestId}
+Content-Type: application/json
+
+{
+  "version": 0,
+  "category": "HEATING",
+  "description": "The heater stops after five minutes.",
+  "area": "Mesa"
+}
+```
+
+Only `DRAFT` requests can be edited. An outdated version returns `409 STALE_VERSION`, preventing one browser session from silently overwriting a newer change.
+
 Claim an open request:
 
 ```http
