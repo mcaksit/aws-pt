@@ -2,6 +2,7 @@ package com.example.awstraining.assignment.infrastructure.web;
 
 import com.example.awstraining.assignment.domain.Assignment;
 import com.example.awstraining.assignment.domain.AssignmentStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -14,11 +15,11 @@ import java.util.UUID;
  * @since 2026-12-18
  */
 public record AssignmentResponse(
-        UUID assignmentId,
-        UUID requestId,
-        UUID professionalId,
-        AssignmentStatus status,
-        Instant claimedAt) {
+        @Schema(description = "Generated assignment identifier") UUID assignmentId,
+        @Schema(description = "Claimed service-request identifier") UUID requestId,
+        @Schema(description = "Professional responsible for the work") UUID professionalId,
+        @Schema(description = "Current ownership status", example = "ACTIVE") AssignmentStatus status,
+        @Schema(description = "UTC time at which the request was claimed") Instant claimedAt) {
 
     public static AssignmentResponse from(Assignment assignment) {
         return new AssignmentResponse(

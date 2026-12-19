@@ -3,6 +3,14 @@ package com.example.awstraining.assignment.infrastructure.web;
 import com.example.awstraining.assignment.application.ClaimServiceRequestCommand;
 import com.example.awstraining.assignment.application.ClaimServiceRequestService;
 import com.example.awstraining.assignment.domain.Assignment;
+import com.example.awstraining.shared.infrastructure.web.ApiErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +30,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/v1/service-requests")
+@Tag(name = "Assignments", description = "Concurrency-safe service-request ownership commands")
 public class AssignmentController {
 
     private final ClaimServiceRequestService claimService;
@@ -34,8 +43,27 @@ public class AssignmentController {
      * Claims one open request for a professional.
      * A named command endpoint makes the concurrency-sensitive business intent explicit.
      */
+    @Operation(
+            summary = "Claim an open service request",
+            description = "Assigns one professional to an open request. Concurrent attempts produce one success and one conflict.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Request claimed successfully"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Request body or identifier is invalid",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Service request does not exist",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Service request is not available to claim",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @PostMapping("/{requestId}/claim")
     public ResponseEntity<AssignmentResponse> claim(
+            @Parameter(description = "Service-request identifier", required = true)
             @PathVariable UUID requestId,
             @Valid @RequestBody ClaimServiceRequestRequest request) {
         Assignment assignment = claimService.claim(
