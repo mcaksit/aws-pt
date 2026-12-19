@@ -47,6 +47,14 @@ Content-Type: application/json
 
 The API returns `201 Created`, a `Location` header, and a request in `DRAFT` status.
 
+Read the current representation of a request:
+
+```http
+GET /v1/service-requests/{requestId}
+```
+
+The endpoint returns `200 OK` for an existing request, `404 Not Found` for an unknown request, and the shared error contract for malformed identifiers. Authentication-based ownership and field redaction are planned for the security increment.
+
 Claim an open request:
 
 ```http
