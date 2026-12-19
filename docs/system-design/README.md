@@ -232,7 +232,7 @@ erDiagram
 | `GET /v1/service-requests/{requestId}` | Read one request. | The ID identifies one stable resource. | DTO mapping and `404` handling. |
 | `PATCH /v1/service-requests/{requestId}` | Edit selected draft fields. | `PATCH` matches partial form correction; version is required to protect against stale updates. | Success with current version; `409` with stale version. |
 | `POST /v1/service-requests/{requestId}/submission` | Submit a draft. | Submission is a named business command with rules; clients must not freely patch status. | Valid lifecycle transition, transaction, safe repetition. |
-| `GET /v1/service-requests?status=OPEN&category=PLUMBING&page=0&size=20` | Search open work. | Filters and pagination belong to the collection query. | Stable sorting, capped size, projection, query-plan evidence. |
+| `GET /v1/service-requests?category=PLUMBING&page=0&size=20` | Search open work. | The use case always restricts results to `OPEN`; category and bounded pagination belong to the collection query. | Stable sorting, capped size, redacted projection, and query-plan evidence. |
 | `POST /v1/service-requests/{requestId}/claim` | Claim an open request. | Claim is a command with availability, authorization, and concurrency rules. | One concurrent winner and clear conflict response. |
 | `GET /actuator/health` | Check application readiness. | Deployment infrastructure needs a machine-readable health signal. | Container and AWS health checks. |
 | `/swagger-ui.html` | Explore the API. | A demonstrable project needs readable, executable API documentation. | Endpoint descriptions, examples, and response codes. |
