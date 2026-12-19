@@ -4,7 +4,7 @@ A personal cloud-native system-design and engineering project for creating, assi
 
 ## Purpose
 
-I am developing a personal demo project in this repository and maintaining a structured record of my progress. The project now implements its first vertical slice: a service professional can claim an open request through a concurrency-safe transactional workflow.
+I am developing a personal demo project in this repository and maintaining a structured record of my progress. The project now supports creating a customer-owned draft and claiming an open request through a concurrency-safe transactional workflow.
 
 - [Project scope and system design](docs/system-design/README.md)
 - [Daily development log](daily-development.md)
@@ -30,6 +30,24 @@ I am developing a personal demo project in this repository and maintaining a str
 The local profile uses an in-memory H2 database, so data is reset when the application stops.
 
 ## Implemented API Slice
+
+Create an editable draft. Creating and submitting are deliberately separate so a customer can review a request before professionals can see it.
+
+```http
+POST /v1/service-requests
+Content-Type: application/json
+
+{
+  "customerId": "6ee7a26b-5c42-47ea-a770-373449fe7c01",
+  "category": "PLUMBING",
+  "description": "The kitchen tap is leaking under the sink.",
+  "area": "North Phoenix"
+}
+```
+
+The API returns `201 Created`, a `Location` header, and a request in `DRAFT` status.
+
+Claim an open request:
 
 ```http
 POST /v1/service-requests/{requestId}/claim
