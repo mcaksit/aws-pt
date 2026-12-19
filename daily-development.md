@@ -368,8 +368,15 @@ December 19 was a weekend day with no scheduled training. I do not normally plan
 - Ran the complete Java 21 test suite: 47 tests passed with zero failures and zero errors.
 - Kept domain/application behavior, REST exposure, and tests in separate focused commits.
 
-### Next Practical Steps
+### Planned Next Steps
 
-- Add authenticated user context before trusting customer or professional identifiers supplied in request bodies.
-- Implement request submission as an explicit command rather than allowing clients to set lifecycle status directly.
-- Introduce idempotency and an outbox event with submission, after the synchronous lifecycle behavior is stable.
+1. **Introduce the security boundary.** Add Spring Security and an authenticated user context before trusting `customerId` or `professionalId` values supplied by clients.
+2. **Separate local and production database behavior.** Keep H2 for fast tests, introduce versioned database migrations, and stop relying on `ddl-auto=create-drop` outside the local development profile.
+3. **Implement explicit request submission.** Add `POST /v1/service-requests/{id}/submission` so only a valid `DRAFT` can become `OPEN`; clients must not set lifecycle status directly.
+4. **Add submission idempotency and transactional outbox.** Persist the state change, idempotency record, and `ServiceRequestOpened` event in one local transaction before adding an asynchronous publisher.
+5. **Add the open-request search projection.** Implement bounded pagination and filters for status, category, and area without exposing private customer details.
+6. **Apply authenticated authorization to claim.** Obtain the professional identity from the authenticated principal and preserve the existing optimistic-lock and uniqueness safeguards.
+7. **Continue the workflow incrementally.** Add release and appointment scheduling only after submission, search, and secured claiming are stable and covered by integration tests.
+8. **Add operational foundations.** Introduce health endpoints, structured logging, correlation propagation, metrics, and tracing before deployment work.
+
+This order keeps each change explainable and testable while avoiding a premature jump to messaging, microservices, or cloud deployment before the core workflow is secure and stable.
