@@ -3,6 +3,8 @@ package com.example.awstraining.request.infrastructure.web;
 import com.example.awstraining.request.application.CreateServiceRequestCommand;
 import com.example.awstraining.request.application.CreateServiceRequestService;
 import com.example.awstraining.request.application.GetServiceRequestService;
+import com.example.awstraining.request.application.UpdateServiceRequestCommand;
+import com.example.awstraining.request.application.UpdateServiceRequestService;
 import com.example.awstraining.request.domain.ServiceRequest;
 import com.example.awstraining.shared.infrastructure.web.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,6 +17,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,12 +40,15 @@ public class ServiceRequestController {
 
     private final CreateServiceRequestService createService;
     private final GetServiceRequestService getService;
+    private final UpdateServiceRequestService updateService;
 
     public ServiceRequestController(
             CreateServiceRequestService createService,
-            GetServiceRequestService getService) {
+            GetServiceRequestService getService,
+            UpdateServiceRequestService updateService) {
         this.createService = createService;
         this.getService = getService;
+        this.updateService = updateService;
     }
 
     /**
@@ -91,5 +97,43 @@ public class ServiceRequestController {
     @GetMapping("/{requestId}")
     public ResponseEntity<ServiceRequestResponse> get(@PathVariable UUID requestId) {
         return ResponseEntity.ok(ServiceRequestResponse.from(getService.get(requestId)));
+    }
+
+    /**
+     * Updates the editable fields of a private draft using optimistic version checking.
+     */
+    @Operation(
+            summary = "Edit a service-request draft",
+            description = "Updates draft fields only. A stale client version is rejected instead of overwriting newer data.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Draft updated successfully"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Request body or identifier is invalid",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Service request does not exist",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "The supplied version is stale",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "422",
+                    description = "The request is no longer an editable draft",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PatchMapping("/{requestId}")
+    public ResponseEntity<ServiceRequestResponse> update(
+            @PathVariable UUID requestId,
+            @Valid @RequestBody UpdateServiceRequestRequest request) {
+        ServiceRequest updated = updateService.update(new UpdateServiceRequestCommand(
+                requestId,
+                request.version(),
+                request.category(),
+                request.description(),
+                request.area()));
+        return ResponseEntity.ok(ServiceRequestResponse.from(updated));
     }
 }

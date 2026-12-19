@@ -2,10 +2,13 @@ package com.example.awstraining.shared.infrastructure.web;
 
 import com.example.awstraining.assignment.application.ServiceRequestNotAvailableException;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
+import com.example.awstraining.request.application.StaleServiceRequestVersionException;
+import com.example.awstraining.request.domain.DraftModificationNotAllowedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -47,6 +50,30 @@ public class GlobalApiExceptionHandler {
         return response(
                 HttpStatus.CONFLICT,
                 "REQUEST_ALREADY_CLAIMED",
+                exception.getMessage(),
+                List.of(),
+                request);
+    }
+
+    @ExceptionHandler({StaleServiceRequestVersionException.class, ObjectOptimisticLockingFailureException.class})
+    public ResponseEntity<ApiErrorResponse> handleStaleVersion(
+            RuntimeException exception,
+            HttpServletRequest request) {
+        return response(
+                HttpStatus.CONFLICT,
+                "STALE_VERSION",
+                "The service request was changed by another operation; reload it and try again",
+                List.of(),
+                request);
+    }
+
+    @ExceptionHandler(DraftModificationNotAllowedException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidDraftModification(
+            DraftModificationNotAllowedException exception,
+            HttpServletRequest request) {
+        return response(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "INVALID_STATE_TRANSITION",
                 exception.getMessage(),
                 List.of(),
                 request);
