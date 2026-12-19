@@ -1,6 +1,8 @@
 package com.example.awstraining.request.infrastructure.web;
 
 import com.example.awstraining.request.domain.ServiceRequestStatus;
+import com.example.awstraining.request.domain.ServiceCategory;
+import com.example.awstraining.request.domain.ServiceRequest;
 import com.example.awstraining.request.infrastructure.persistence.SpringDataServiceRequestRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +64,23 @@ class ServiceRequestApiIntegrationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/v1/service-requests'].post.summary")
-                        .value("Create a service-request draft"));
+                        .value("Create a service-request draft"))
+                .andExpect(jsonPath("$.paths['/v1/service-requests/{requestId}'].get.summary")
+                        .value("Get a service request"));
+    }
+
+    @Test
+    void shouldReadAPersistedRequestByItsIdentifier() throws Exception {
+        ServiceRequest saved = repository.saveAndFlush(ServiceRequest.draft(
+                UUID.randomUUID(),
+                ServiceCategory.APPLIANCE,
+                "The refrigerator is not cooling.",
+                "Scottsdale"));
+
+        mockMvc.perform(get("/v1/service-requests/{requestId}", saved.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requestId").value(saved.getId().toString()))
+                .andExpect(jsonPath("$.category").value("APPLIANCE"))
+                .andExpect(jsonPath("$.status").value("DRAFT"));
     }
 }

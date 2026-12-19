@@ -1,6 +1,8 @@
 package com.example.awstraining.request.infrastructure.web;
 
 import com.example.awstraining.request.application.CreateServiceRequestService;
+import com.example.awstraining.request.application.GetServiceRequestService;
+import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.request.domain.ServiceCategory;
 import com.example.awstraining.request.domain.ServiceRequest;
 import com.example.awstraining.request.domain.ServiceRequestStatus;
@@ -20,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,6 +42,9 @@ class ServiceRequestControllerTest {
 
     @MockitoBean
     private CreateServiceRequestService createService;
+
+    @MockitoBean
+    private GetServiceRequestService getService;
 
     @Test
     void shouldCreateADraftAndReturnItsLocation() throws Exception {
@@ -90,6 +96,37 @@ class ServiceRequestControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
+    @Test
+    void shouldReturnAnExistingRequest() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        ServiceRequest request = mockRequest(requestId, customerId);
+        when(getService.get(requestId)).thenReturn(request);
+
+        mockMvc.perform(get("/v1/service-requests/{requestId}", requestId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requestId").value(requestId.toString()))
+                .andExpect(jsonPath("$.customerId").value(customerId.toString()))
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
+    void shouldReturnNotFoundForAnUnknownRequest() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        when(getService.get(requestId)).thenThrow(new ServiceRequestNotFoundException(requestId));
+
+        mockMvc.perform(get("/v1/service-requests/{requestId}", requestId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REQUEST_NOT_FOUND"));
+    }
+
+    @Test
+    void shouldReturnBadRequestForAMalformedRequestId() throws Exception {
+        mockMvc.perform(get("/v1/service-requests/not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
     private static String validBody(UUID customerId) {
         return """
                 {
@@ -99,5 +136,18 @@ class ServiceRequestControllerTest {
                   "area": "North Phoenix"
                 }
                 """.formatted(customerId);
+    }
+
+    private static ServiceRequest mockRequest(UUID requestId, UUID customerId) {
+        ServiceRequest request = mock(ServiceRequest.class);
+        when(request.getId()).thenReturn(requestId);
+        when(request.getCustomerId()).thenReturn(customerId);
+        when(request.getCategory()).thenReturn(ServiceCategory.PLUMBING);
+        when(request.getDescription()).thenReturn("The kitchen tap is leaking.");
+        when(request.getArea()).thenReturn("North Phoenix");
+        when(request.getStatus()).thenReturn(ServiceRequestStatus.DRAFT);
+        when(request.getCreatedAt()).thenReturn(Instant.parse("2026-12-19T12:00:00Z"));
+        when(request.getUpdatedAt()).thenReturn(Instant.parse("2026-12-19T12:00:00Z"));
+        return request;
     }
 }
