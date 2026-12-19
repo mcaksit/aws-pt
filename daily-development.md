@@ -318,7 +318,7 @@
 - Updated the root README with Maven Wrapper commands, the implemented API slice, local database behavior, and Swagger/OpenAPI links.
 - Kept build tooling, REST adapter, error contract, OpenAPI documentation, tests, and README updates in separate focused commits.
 
-### Additional Implementation After Training Ended Early
+### Additional Implementation After the Training Session
 
 - Used the remaining development time after the training session ended earlier than planned to implement one additional, bounded system-design requirement.
 - Added `POST /v1/service-requests` so a customer can start a repair request as an editable draft.
@@ -332,9 +332,13 @@
 - Ran the complete Java 21 test suite: 31 tests passed with zero failures and zero errors.
 - Kept the feature implementation and its tests in separate focused commits.
 
+> The detailed afternoon training topics and learning resources will be appended separately when the training notes are available.
+
 ## 2026-12-19
 
-### Before Training — Weekend Morning Personal Development
+### Weekend Personal Development
+
+December 19 was a weekend day with no scheduled training. I do not normally plan implementation work for weekends, but I wanted to complete the current service-request API increment and leave the repository at a clear stopping point before the next development phase.
 
 - Closed the completed December 18 development record in its own documentation commit before starting new work.
 - Reviewed the system-design API sequence and selected `GET /v1/service-requests/{requestId}` as the next bounded vertical slice.
