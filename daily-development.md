@@ -420,7 +420,10 @@ December 19 was a weekend day with no scheduled training. I do not normally plan
 - Added a GitHub Actions workflow that runs the Java 21 Maven verification process on main-branch pushes and pull requests.
 - Reworked the root README into an end-to-end project guide covering architecture decisions, local startup, Swagger demonstration order, concurrency behavior, production configuration, container commands, and the remaining AWS stage.
 - Ran the complete Java 21 verification and packaging process: 70 tests passed with zero failures and zero errors, and the executable application JAR was created successfully.
-- Confirmed that the Docker client is available locally; the Docker daemon was not running, so image creation and push remain part of the final AWS deployment session.
+- Started Docker Desktop and successfully built the multi-stage `home-service-platform:local` image from a clean Java 21 container environment.
+- Ran the image as a temporary container and verified that `/actuator/health` returned `UP`, the OpenAPI contract was reachable, and the runtime process used the non-root `app` user.
+- Installed AWS CLI v2 and completed a read-only deployment preflight; no AWS profile, region, or account session was configured yet, so cloud resource creation remains blocked until authentication is selected.
+- Kept the ECR push pending until an authenticated AWS account and target region are confirmed.
 - Kept observability, PostgreSQL migration, container packaging, CI, documentation, and daily-development work in separate explanatory commits.
 
 ### Plan for Tuesday — Final AWS Connection and Deployment
