@@ -561,6 +561,10 @@ References:
 - Added the same pinned `cfn-lint` step to GitHub Actions so pull requests and main-branch changes validate the AWS templates alongside the Java 21 Maven suite.
 - Updated the root README with the zero-spend evidence, validation commands, explicit non-provisioning warning, and links to the runbook and system design.
 - Confirmed that no application AWS resource was created during this work; the practical cloud evidence consists of identity security, CLI configuration, cost controls, architecture decisions, versioned IaC, AWS API validation, local linting, and CI enforcement.
+- Clarified that the application is deployment-ready but is not yet running on AWS because the zero-spend path intentionally stopped before billable resource creation.
+- Hardened the optional live-demo template so the ALB fails closed to `127.0.0.1/32`, requires an explicit presenter IP `/32` for access, and keeps Swagger/OpenAPI disabled unless deliberately enabled for the restricted demo window.
+- Kept the real presenter IP out of Git and documented that the current application has no end-user authentication, so a live demo must use synthetic data, temporary IP restriction, a short runtime window, and immediate cleanup.
+- Scanned the repository for the actual AWS account, email, Identity Center, access-portal, and workforce-user identifiers shared during setup; none of those personal markers were present in tracked project content.
 
 References:
 
