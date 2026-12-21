@@ -56,14 +56,15 @@ flowchart LR
 - Claim an open request exactly once, even when professionals act concurrently.
 - Check professional availability through a small external-service contract.
 - Expose API documentation, health, metrics, and useful structured logs.
-- Package and deploy the application using a small set of core AWS services.
+- Package the application and define a repeatable deployment path using a small set of core AWS services.
 
 ### Project boundary
 
 - Synthetic identifiers and example data are used; no real personal information is stored.
 - The deliverable is a backend API and Swagger UI, not a polished frontend.
 - Payments, pricing, maps, routing, file uploads, appointments, ratings, and marketplace administration are outside the business problem being demonstrated.
-- The first deployment is one modular Spring Boot application and one relational database.
+- The production target is one modular Spring Boot application and one relational database.
+- The cost-safe learning mode validates the AWS design and Infrastructure as Code without provisioning billable application resources.
 
 The boundary keeps the project finishable while still producing evidence for Core Java, Spring Boot, database work, service communication, resilience, AWS, DevOps, system design, problem solving, and AI-assisted development.
 
@@ -91,8 +92,8 @@ These are moderate targets for a demonstrable personal project, not claims of in
 | NFR-03 Resilience | The availability call has a short timeout; only transient read failures receive a bounded retry; repeated failures open a circuit. | Threads must not wait forever or create a retry storm. | Mocked latency and error tests assert timeout, attempt count, open circuit, and recovery. |
 | NFR-04 Maintainability | Domain and application code do not depend on controllers, JPA implementations, or HTTP clients. | Dependency direction makes the code explainable and testable. | Package/architecture tests and code review. |
 | NFR-05 Observability | Every request has a correlation ID, structured outcome log, health status, and basic API/JVM/database metrics. | Production troubleshooting needs evidence across the request path. | Actuator smoke tests and one documented troubleshooting exercise. |
-| NFR-06 Delivery | Build, tests, container creation, and deployment checks are repeatable. | DevOps evidence should be reproducible rather than a one-time manual success. | CI result, container smoke test, and deployment health check. |
-| NFR-07 Cost | The AWS demo uses one region, bounded resources, short log retention, tags, and a budget alert. | Learning infrastructure must not create uncontrolled cost. | AWS configuration review and budget notification test. |
+| NFR-06 Delivery | Build, tests, container creation, Infrastructure as Code validation, and deployment checks are repeatable. | DevOps evidence should be reproducible rather than a one-time manual success. | CI result, container smoke test, CloudFormation validation, and an optional deployment health check. |
+| NFR-07 Cost | No billable application resource is provisioned without an explicit cost review and approval. | The project must demonstrate AWS decisions without requiring financial risk. | Budget review, resource inventory, template validation without stack creation, and a documented stop point before deployment. |
 
 ## 6. Use Cases and Lifecycle
 
@@ -343,7 +344,9 @@ The remote call occurs before the local transaction begins. A slow dependency th
 
 This test proves the API, use case, transaction, JPA mapping, optimistic lock, and database constraint together.
 
-## 13. AWS Deployment and Observability
+## 13. AWS Target Architecture and Zero-Spend Validation
+
+The diagram below is the **production target architecture**, not a claim that these resources currently exist. It remains part of the design because each service solves a named production problem and demonstrates the AWS and system-design gaps. The default learning workflow stops before stack creation so the architecture can be reviewed and validated without creating billable application infrastructure.
 
 ```mermaid
 flowchart TB
@@ -370,6 +373,39 @@ flowchart TB
 - **Secrets Manager:** keeps database credentials outside source code and container images.
 - **CloudWatch:** centralizes logs, metrics, dashboards, and alarms for troubleshooting.
 
+### Two execution modes
+
+| Mode | Purpose | What runs | Cost position |
+| --- | --- | --- | --- |
+| Zero-spend validation mode | Demonstrate AWS identity, security, architecture, DevOps, and deployment reasoning safely. | IAM Identity Center, MFA, SSO CLI, budget review, Docker build, tests, CI, CloudFormation lint/API validation, and configuration review. | Does not create the ECR, ECS, ALB, RDS, Secrets Manager, or CloudWatch application resources. |
+| Approved deployment mode | Prove the target architecture with a live endpoint when a cost budget is explicitly accepted. | Creates the reviewed CloudFormation stack, publishes an immutable image, runs migrations, and performs health/API smoke tests. | May create ECR storage, Fargate, load-balancer, database, secret, logging, and data-transfer charges. |
+
+### Zero-spend validation procedure
+
+These steps are deliberately explicit so the exercise remains repeatable and explainable:
+
+1. Sign in through IAM Identity Center and use the named `home-service` CLI profile instead of the root user or permanent access keys.
+2. Verify that `aws sts get-caller-identity --profile home-service` returns an `AWSReservedSSO` assumed role and that `aws configure get region --profile home-service` returns `us-west-2`.
+3. Review the AWS Budget and current resource inventory before any infrastructure action. A budget alert is treated as notification, not as a hard spending limit.
+4. Run `./mvnw verify` to prove domain rules, transactions, concurrency, resilience, persistence, API behavior, and operational endpoints.
+5. Build `home-service-platform:local` and run the container locally as the same non-root runtime shape intended for ECS.
+6. Review the CloudFormation resource graph, parameters, IAM roles, security groups, secret references, health check, log retention, deletion behavior, and required tags.
+7. Run local template validation and then `aws cloudformation validate-template` with the `home-service` profile. Validation checks the template but does not create a stack or its resources.
+8. Review the proposed AWS services against the official pricing pages and use AWS Pricing Calculator before any optional deployment.
+9. Stop before `create-stack`, `deploy`, ECR image push, or console resource creation unless a separate explicit deployment approval and cleanup window exist.
+
+The validation call is intentionally different from deployment: `validate-template` checks the JSON/YAML template structure, while `create-stack` or `deploy` begins provisioning. Only validation belongs to the default zero-spend workflow.
+
+### Gap evidence without provisioning
+
+| Gap | Evidence produced in zero-spend mode |
+| --- | --- |
+| AWS services | Region choice, IAM Identity Center, MFA, SSO profile, service selection, resource relationships, security boundaries, and cost review. |
+| System design | Target diagram, requirements, service responsibilities, data flow, failure cases, security controls, cost trade-offs, and deployment modes. |
+| DevOps and integrations | Java 21 CI, Maven verification, non-root container build, health check, environment contract, Flyway migrations, and validated Infrastructure as Code. |
+| AI-assisted development | Generated or reviewed artifacts are inspected, tested, validated, explained, and committed in small changes rather than accepted blindly. |
+| Advanced problem solving | Concurrent claim proof, stale-write protection, dependency-failure behavior, and a deliberate solution to the cost-versus-cloud-evidence constraint. |
+
 ### Operational signals
 
 - HTTP request count, duration, and error rate by endpoint
@@ -392,7 +428,7 @@ flowchart LR
     P2 --> P3[3. Workflow<br/>submit + search]
     P3 --> P4[4. Safe claim<br/>concurrency + availability]
     P4 --> P5[5. Operations<br/>Actuator + logs + tests]
-    P5 --> P6[6. Delivery<br/>container + AWS]
+    P5 --> P6[6. Delivery<br/>container + validated AWS IaC]
 ```
 
 | Phase | Deliverable | Gap evidence |
@@ -402,7 +438,7 @@ flowchart LR
 | 3 Workflow | Submission, paginated category search, indexes, SQL/query-plan review. | Business implementation and query optimization. |
 | 4 Safe claim | Concurrent claim test and availability HTTP adapter with timeout, retry, and circuit breaker. | Multithreading/concurrency, service communication, fault tolerance. |
 | 5 Operations | Actuator, correlation IDs, structured logs, metrics, test evidence, troubleshooting note. | Monitoring, debugging, validation, problem solving. |
-| 6 Delivery | Container, CI checks, AWS deployment, dashboard, alarm, and smoke test. | AWS, DevOps, integration, and production troubleshooting. |
+| 6 Delivery | Container, CI checks, validated AWS Infrastructure as Code, deployment runbook, and optional approved live smoke test. | AWS, DevOps, integration, cost control, and production troubleshooting. |
 
 Each phase ends with compiling code and focused tests. This makes commits small, explanations clear, and failures easy to isolate.
 
@@ -414,8 +450,8 @@ Each phase ends with compiling code and focused tests. This makes commits small,
 | Spring Boot | Constructor injection, bean configuration, validation, REST controllers, centralized exception handling, Actuator. |
 | Microservice concepts | Clear module/service boundary, one HTTP contract, timeout, bounded retry, circuit breaker, and explicit failure response. |
 | Database | JPA/Hibernate mapping, local transactions, optimistic locking, uniqueness, pagination, indexes, generated SQL and query-plan review. |
-| AWS | ECR, ECS Fargate, ALB, RDS, Secrets Manager, CloudWatch, health checks, dashboard, and alarm. |
-| DevOps and integrations | Repeatable build/test, container image, CI deployment path, smoke test, configuration, and rollback-ready image versions. |
+| AWS | IAM Identity Center, MFA, SSO CLI, budget checks, one-region design, and validated IaC for ECR, ECS Fargate, ALB, RDS, Secrets Manager, CloudWatch, health checks, dashboard, and alarms. |
+| DevOps and integrations | Repeatable build/test, container image, CI validation path, deployment runbook, configuration contract, and rollback-ready image versions without requiring a paid stack. |
 | System design | Requirements, lifecycle, component reasons, API reasons, data model, sequences, trade-offs, and measurable quality goals. |
 | Advanced problem solving | Concurrent-claim invariant, stale-update behavior, dependency failure tests, and correlation-based troubleshooting. |
 | Hands-on coding | Small commits that implement named requirements and tests, followed by a clear explanation of the approach. |
@@ -440,6 +476,7 @@ Each phase ends with compiling code and focused tests. This makes commits small,
 | Optimistic locking | Prevents lost updates without long locks. | Users may receive conflicts; API returns a clear refresh/retry response. |
 | One remote integration | Demonstrates realistic resilience without many deployments. | The stub is intentionally small; its contract and failure tests are explicit. |
 | Explicit command endpoints | Business intention and rules are visible. | Adds a few paths beyond CRUD; consistent naming and Swagger make them understandable. |
+| Validate AWS IaC before provisioning | Demonstrates cloud architecture and repeatable delivery without immediate cost risk. | It does not prove live service behavior; a real deployment remains an optional, separately approved exercise. |
 
 ## 17. Definition of Done
 
@@ -449,6 +486,8 @@ Each phase ends with compiling code and focused tests. This makes commits small,
 - A concurrency test proves one professional wins a contested claim.
 - The availability adapter demonstrates timeout, bounded retry, circuit breaker, and recovery tests.
 - Health, correlation logs, metrics, and a troubleshooting example are available.
-- The application builds as a container and has a documented AWS deployment path using the selected core services.
+- The application builds and passes a local container smoke test using the runtime shape intended for ECS.
+- The selected AWS services are represented in reviewable Infrastructure as Code that passes local and AWS template validation without creating a stack.
+- Any live AWS application deployment is clearly marked optional and requires an explicit cost review, approval, and cleanup plan.
 - CI or a repeatable command runs the full verification suite.
 - The developer can explain why each module, entity, endpoint, resilience rule, and AWS component exists.
