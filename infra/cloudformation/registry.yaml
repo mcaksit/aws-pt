@@ -1,0 +1,42 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Cost-reviewed ECR target for the Home Service Platform. Validate this template
+  without creating a stack unless an explicit deployment budget is approved.
+
+Parameters:
+  RepositoryName:
+    Type: String
+    Default: home-service-platform
+    Description: Private repository name for the versioned application image.
+    AllowedPattern: "[a-z][a-z0-9._/-]{1,255}"
+
+Resources:
+  ApplicationRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      RepositoryName: !Ref RepositoryName
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"Keep only the three most recent images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":3},"action":{"type":"expire"}}]}
+      Tags:
+        - Key: Project
+          Value: home-service-platform
+        - Key: Environment
+          Value: demo
+        - Key: CostMode
+          Value: explicit-approval-required
+
+Outputs:
+  RepositoryName:
+    Description: Name used by the image build and push workflow.
+    Value: !Ref ApplicationRepository
+  RepositoryUri:
+    Description: Private URI used as the application stack ImageUri parameter.
+    Value: !GetAtt ApplicationRepository.RepositoryUri
