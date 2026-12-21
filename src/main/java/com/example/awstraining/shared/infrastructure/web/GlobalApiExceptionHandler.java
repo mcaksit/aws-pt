@@ -33,8 +33,6 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalApiExceptionHandler {
 
-    private static final String CORRELATION_ID_HEADER = "X-Correlation-ID";
-
     @ExceptionHandler(ServiceRequestNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(
             ServiceRequestNotFoundException exception,
@@ -165,8 +163,8 @@ public class GlobalApiExceptionHandler {
             String message,
             List<FieldViolation> violations,
             HttpServletRequest request) {
-        String correlationId = Optional.ofNullable(request.getHeader(CORRELATION_ID_HEADER))
-                .filter(value -> !value.isBlank())
+        String correlationId = Optional.ofNullable(request.getAttribute(CorrelationIdFilter.CORRELATION_ID_ATTRIBUTE))
+                .map(Object::toString)
                 .orElseGet(() -> UUID.randomUUID().toString());
         String traceId = Optional.ofNullable(request.getAttribute("traceId"))
                 .map(Object::toString)
@@ -183,7 +181,7 @@ public class GlobalApiExceptionHandler {
                 violations);
 
         return ResponseEntity.status(status)
-                .header(CORRELATION_ID_HEADER, correlationId)
+                .header(CorrelationIdFilter.CORRELATION_ID_HEADER, correlationId)
                 .body(body);
     }
 }
