@@ -396,3 +396,41 @@ December 19 was a weekend day with no scheduled training. I do not normally plan
 5. Prepare versioned PostgreSQL migrations and a production database profile while keeping H2 for fast local tests.
 6. Package the application as a container, add repeatable CI verification, and document the complete Swagger demo flow.
 7. Leave AWS resource connection, environment-specific secrets, deployment, dashboards, alarms, and final smoke testing as the final infrastructure stage.
+
+## 2026-12-21
+
+### Monday Personal Project Development — Production Readiness
+
+- Continued from the focused Saturday implementation and completed the remaining application-side production-readiness work before the AWS deployment stage.
+- Added an HTTP implementation of the professional-availability boundary while preserving local mode for a self-contained Swagger demonstration.
+- Configured explicit connect and read timeouts so an unavailable dependency cannot hold application threads indefinitely.
+- Applied bounded retry only to the idempotent availability read; the claim write is deliberately never retried.
+- Added a circuit breaker that stops repeated calls to a failing availability provider and returns the existing `503 AVAILABILITY_SERVICE_UNAVAILABLE` contract.
+- Verified the HTTP boundary with integration scenarios for a successful response, temporary failures followed by recovery, timeout, and an open circuit that rejects calls without contacting the provider.
+- Added a real concurrent-claim integration test using two threads and separate Spring transactions.
+- Verified that simultaneous professionals produce exactly one successful assignment and one conflict, while the database contains one active assignment and the request ends in `ASSIGNED` state.
+- Added `X-Correlation-ID` generation and propagation for all HTTP requests and reused the same identifier in error responses and request-outcome logs.
+- Kept operational logs safe by recording method, path, status, duration, and correlation context without request bodies, query values, passwords, or authorization data.
+- Exposed focused Actuator health, info, and metrics endpoints, including readiness and liveness probes suitable for container health checks.
+- Added PostgreSQL and Flyway support without removing the fast in-memory H2 local workflow.
+- Created the first versioned migration for users, service requests, assignments, lifecycle constraints, uniqueness protection, and query indexes.
+- Added a production profile that receives database and external-service values from the runtime environment, uses Flyway for schema ownership, and makes Hibernate validate rather than generate the schema.
+- Added an integration test that runs the versioned migration in PostgreSQL compatibility mode and verifies that Hibernate entities match the migrated schema.
+- Added a multi-stage Java 21 Dockerfile and a minimal non-root runtime image definition for the later ECS Fargate deployment.
+- Added a GitHub Actions workflow that runs the Java 21 Maven verification process on main-branch pushes and pull requests.
+- Reworked the root README into an end-to-end project guide covering architecture decisions, local startup, Swagger demonstration order, concurrency behavior, production configuration, container commands, and the remaining AWS stage.
+- Ran the complete Java 21 verification and packaging process: 70 tests passed with zero failures and zero errors, and the executable application JAR was created successfully.
+- Confirmed that the Docker client is available locally; the Docker daemon was not running, so image creation and push remain part of the final AWS deployment session.
+- Kept observability, PostgreSQL migration, container packaging, CI, documentation, and daily-development work in separate explanatory commits.
+
+### Plan for Tuesday — Final AWS Connection and Deployment
+
+1. Provision or confirm the minimum AWS resources: ECR, RDS PostgreSQL, ECS Fargate, Application Load Balancer, Secrets Manager, and CloudWatch.
+2. Build the prepared Docker image, tag it, authenticate to ECR, and push the immutable image version.
+3. Store the RDS credential in Secrets Manager and configure the ECS task with the `prod` profile, database URL, secret references, and availability-provider URL.
+4. Configure security groups so only the load balancer reaches the application and only the ECS service reaches RDS.
+5. Deploy the ECS service and use `/actuator/health` for load-balancer health checks and deployment verification.
+6. Confirm that Flyway applies the V1 schema to RDS and that Hibernate validation succeeds at application startup.
+7. Route container logs to CloudWatch, confirm correlation IDs are searchable, and add a small health/error dashboard and alarm.
+8. Run the complete create, edit, submit, search, and claim smoke test against the deployed URL.
+9. Rehearse the short project explanation using the system-design decisions, Swagger flow, concurrency proof, failure behavior, and AWS deployment evidence.
