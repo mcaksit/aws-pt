@@ -1,37 +1,52 @@
 # Home Service Request Platform
 
-A personal cloud-native system-design and engineering project for creating, assigning, scheduling, and tracking home repair requests.
+A focused Java 21 and Spring Boot project that demonstrates how a familiar business problem can be designed, implemented, tested, observed, and prepared for AWS deployment.
 
-## Purpose
+A customer creates and edits a home-repair request, publishes it, and a professional searches and claims the work. The scope intentionally concentrates on the identified learning areas: Spring Boot layering, REST API design, JPA transactions, concurrency, service communication, fault tolerance, testing, production configuration, and AWS readiness.
 
-I am developing a personal demo project in this repository and maintaining a structured record of my progress. The project now supports creating a customer-owned draft and claiming an open request through a concurrency-safe transactional workflow.
-
-- [Project scope and system design](docs/system-design/README.md)
+- [System design and decision explanations](docs/system-design/README.md)
 - [Daily development log](daily-development.md)
 - [Learning resources](docs/README.md)
 
-## Requirements
+## Architecture
 
-- Java 21
-- No local Maven installation is required; the repository includes Maven Wrapper.
+The application starts as a modular monolith. Request and assignment responsibilities have explicit package and port boundaries, but they share one deployment and one relational transaction where consistency is important. This keeps the first version explainable and avoids distributed-system complexity that the current scope does not need.
 
-## Test
+The professional-availability check is the deliberate external boundary. Local mode uses a self-contained adapter for demonstrations. HTTP mode uses timeouts, retry for the idempotent availability read, and a circuit breaker. The claim write itself is never retried.
 
-```bash
-./mvnw test
-```
+## Technology
 
-## Run
+- Java 21 and Spring Boot 3
+- Spring Web, Validation, Data JPA, and Actuator
+- H2 for self-contained local development
+- PostgreSQL and Flyway for production persistence
+- Resilience4j for the HTTP integration boundary
+- springdoc-openapi and Swagger UI
+- JUnit, Spring Boot Test, MockMvc, and real concurrent integration tests
+- Docker and GitHub Actions
+
+## Run Locally
+
+Requirements: Java 21. Maven does not need to be installed because the repository includes Maven Wrapper.
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-The local profile uses an in-memory H2 database, so data is reset when the application stops.
+Local mode uses an in-memory H2 database and a local availability adapter. Data is reset when the application stops.
 
-## Implemented API Slice
+- Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+- OpenAPI JSON: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
+- Health: [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health)
+- Metrics: [http://localhost:8080/actuator/metrics](http://localhost:8080/actuator/metrics)
 
-Create an editable draft. Creating and submitting are deliberately separate so a customer can review a request before professionals can see it.
+Every HTTP response includes `X-Correlation-ID`. Supplying the same header in a request preserves it in both the response and structured outcome log, making one request easier to trace without logging bodies or credentials.
+
+## Demonstration Flow
+
+The easiest demonstration uses Swagger UI and follows one controlled lifecycle.
+
+### 1. Create a private draft
 
 ```http
 POST /v1/service-requests
@@ -45,17 +60,13 @@ Content-Type: application/json
 }
 ```
 
-The API returns `201 Created`, a `Location` header, and a request in `DRAFT` status.
+The API returns `201 Created`, a stable `Location` header, and `DRAFT`. Draft status exists so a customer can review or edit the request before professionals see it.
 
-Read the current representation of a request:
+### 2. Read or edit the latest version
 
 ```http
 GET /v1/service-requests/{requestId}
 ```
-
-The endpoint returns `200 OK` for an existing request, `404 Not Found` for an unknown request, and the shared error contract for malformed identifiers. Authentication-based ownership and field redaction are planned for the security increment.
-
-Edit a draft using the version returned by the latest read:
 
 ```http
 PATCH /v1/service-requests/{requestId}
@@ -69,9 +80,25 @@ Content-Type: application/json
 }
 ```
 
-Only `DRAFT` requests can be edited. An outdated version returns `409 STALE_VERSION`, preventing one browser session from silently overwriting a newer change.
+The version is an optimistic-lock value. An outdated version returns `409 STALE_VERSION` instead of silently overwriting a newer edit.
 
-Claim an open request:
+### 3. Publish the request
+
+```http
+POST /v1/service-requests/{requestId}/submission
+```
+
+Submission moves `DRAFT` to `OPEN`. Repeating an already successful submission is idempotent, which makes client retry after a lost response safe.
+
+### 4. Search bounded open work
+
+```http
+GET /v1/service-requests?category=HEATING&page=0&size=20
+```
+
+The response is paginated, consistently sorted, and uses a summary projection. It does not expose unnecessary customer detail to the professional search screen.
+
+### 5. Claim the request
 
 ```http
 POST /v1/service-requests/{requestId}/claim
@@ -82,9 +109,57 @@ Content-Type: application/json
 }
 ```
 
-The request and assignment are persisted in one transaction. Competing claims result in one successful response and one conflict response.
+Availability is checked before the short database transaction begins. The request update and assignment insert then commit together. A database uniqueness rule and optimistic locking guarantee that two concurrent professionals cannot both win; the integration test starts two real threads and verifies one success and one conflict.
 
-## API Documentation
+## Test and Package
 
-- Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
-- OpenAPI JSON: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
+```bash
+./mvnw verify
+```
+
+The suite covers domain rules, application services, API validation and errors, JPA behavior, concurrent claims, HTTP retry/timeout/circuit-breaker behavior, correlation logging, health, and the Flyway schema.
+
+Create the deployable JAR:
+
+```bash
+./mvnw clean package
+```
+
+Build and run the same container shape intended for ECS:
+
+```bash
+docker build -t home-service-platform:local .
+docker run --rm -p 8080:8080 home-service-platform:local
+```
+
+The runtime image uses Java 21, contains only the packaged application, and runs as a non-root user.
+
+## Production Profile
+
+Activate the production profile with `SPRING_PROFILES_ACTIVE=prod`. The profile enables PostgreSQL/Flyway, validates the migrated schema against JPA entities, enables the HTTP availability adapter, and disables interactive API documentation unless explicitly requested.
+
+Required runtime values:
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_URL` | PostgreSQL JDBC URL for RDS |
+| `DB_USERNAME` | Database user |
+| `DB_PASSWORD` | Secret-injected database password |
+| `AVAILABILITY_BASE_URL` | URL of the availability provider |
+
+Optional values include `DB_MAX_POOL_SIZE`, `DB_MIN_IDLE`, `DB_CONNECTION_TIMEOUT_MS`, `OPENAPI_ENABLED`, and `SWAGGER_UI_ENABLED`.
+
+No production credential belongs in Git. On AWS, non-secret configuration belongs in the ECS task environment and credentials should be injected from Secrets Manager.
+
+## AWS Deployment Stage
+
+Application implementation and production packaging are ready. The remaining stage is infrastructure connection and deployment:
+
+1. create ECR and push the container image;
+2. provision RDS PostgreSQL and store credentials in Secrets Manager;
+3. create the ECS Fargate task/service and inject the production variables;
+4. route traffic through an Application Load Balancer using `/actuator/health`;
+5. send application logs and metrics to CloudWatch;
+6. run health and API smoke tests against the deployed URL.
+
+The repository does not claim that these AWS resources already exist. They are the final deployment exercise.
