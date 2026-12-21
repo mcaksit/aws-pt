@@ -423,7 +423,7 @@ December 19 was a weekend day with no scheduled training. I do not normally plan
 - Started Docker Desktop and successfully built the multi-stage `home-service-platform:local` image from a clean Java 21 container environment.
 - Ran the image as a temporary container and verified that `/actuator/health` returned `UP`, the OpenAPI contract was reachable, and the runtime process used the non-root `app` user.
 - Installed AWS CLI v2 and initially completed a read-only deployment preflight before configuring authentication; at that checkpoint no AWS profile, region, or account session existed, so cloud resource creation correctly remained blocked.
-- Kept the ECR push pending until an authenticated AWS account and target region are confirmed.
+- Initially kept the ECR push pending until an authenticated AWS account and target region were confirmed, then deliberately left it unperformed after selecting the zero-spend validation path.
 - Kept observability, PostgreSQL migration, container packaging, CI, documentation, and daily-development work in separate explanatory commits.
 
 ### AWS Account Safety, Region and IAM Identity Center Setup
@@ -527,14 +527,57 @@ CLI references:
 - Mask account IDs, email addresses, role-session identifiers, and private portal details in screenshots shared outside the private setup session.
 - Keep all initial resources in `us-west-2`, tag them consistently, monitor the existing budget, and remove learning resources immediately after the final demonstration.
 
-### Plan for Tuesday — Final AWS Connection and Deployment
+#### 8. IAM Identity Center MFA Completion
 
-1. Provision or confirm the minimum AWS resources: ECR, RDS PostgreSQL, ECS Fargate, Application Load Balancer, Secrets Manager, and CloudWatch.
-2. Build the prepared Docker image, tag it, authenticate to ECR, and push the immutable image version.
-3. Store the RDS credential in Secrets Manager and configure the ECS task with the `prod` profile, database URL, secret references, and availability-provider URL.
-4. Configure security groups so only the load balancer reaches the application and only the ECS service reaches RDS.
-5. Deploy the ECS service and use `/actuator/health` for load-balancer health checks and deployment verification.
-6. Confirm that Flyway applies the V1 schema to RDS and that Hibernate validation succeeds at application startup.
-7. Route container logs to CloudWatch, confirm correlation IDs are searchable, and add a small health/error dashboard and alarm.
-8. Run the complete create, edit, submit, search, and claim smoke test against the deployed URL.
-9. Rehearse the short project explanation using the system-design decisions, Swagger flow, concurrency proof, failure behavior, and AWS deployment evidence.
+- Returned to **IAM Identity Center → Settings → Authentication → Multi-factor authentication → Configure** after the SSO CLI profile was verified.
+- Changed **Prompt users for MFA** from context-aware prompting to **Every time they sign in (always-on)** because the learning identity currently holds the broad `AdministratorAccess` bootstrap permission.
+- Kept both supported authentication families enabled: **Security keys and built-in authenticators** and **Authenticator apps**.
+- Kept **Require them to register an MFA device at sign in** so a user cannot continue with only a password when no device exists.
+- Kept **Users can add and manage their own MFA devices** because this is a one-user learning account with no separate help-desk administrator.
+- Saved the policy and confirmed that IAM Identity Center reported the MFA settings as updated.
+- Opened **IAM Identity Center → Users → the workforce user**, completed the email-verification flow, and navigated to the hidden **MFA devices** tab using the tab-row arrow.
+- Confirmed that one authenticator application was registered for the user.
+- Verified through safe CLI queries that the named `home-service` profile uses an `AWSReservedSSO` assumed role and that the earlier default root login cache had been removed with `aws logout`.
+
+References:
+
+- [Configure MFA in IAM Identity Center](https://docs.aws.amazon.com/singlesignon/latest/userguide/mfa-configure.html)
+- [Register an MFA device](https://docs.aws.amazon.com/singlesignon/latest/userguide/user-device-registration.html)
+
+#### 9. Zero-Spend AWS Implementation Decision
+
+- Reviewed whether ECR was mandatory before creating the first application resource.
+- Confirmed that ECS requires access to a container registry but does not strictly require ECR; however, using another registry would not remove the possible ECS Fargate, Application Load Balancer, RDS, logging, secret, and data-transfer charges.
+- Reviewed the official ECR pricing model and noted that stored private images can incur storage charges. Free-tier eligibility was not treated as a guarantee.
+- Chose not to create an ECR repository, push an image, create a CloudFormation stack, or provision ECS, ALB, RDS, Secrets Manager, or CloudWatch application resources.
+- Kept the AWS production target architecture because it directly demonstrates the identified AWS, system-design, DevOps, integration, security, and troubleshooting gaps.
+- Split the project outcome into two explicit modes: a default **zero-spend validation mode** and an optional **approved deployment mode**.
+- Updated the system design so live deployment is no longer required for project completion; a future live deployment requires a pricing estimate, explicit approval, a cleanup deadline, and a post-cleanup inventory check.
+- Added `infra/cloudformation/registry.yaml` for the private immutable ECR design and `infra/cloudformation/application.yaml` for the VPC, security groups, ALB, ECS Fargate, RDS PostgreSQL, Secrets Manager, IAM roles, health check, log group, dashboard, and alarm design.
+- Added a detailed English runbook explaining every resource responsibility, security boundary, cost trade-off, validation command, stop point, and limitation.
+- Ran AWS `validate-template` against the registry template using the SSO profile in `us-west-2`; it passed without creating a stack or repository.
+- The first application-template validation detected a quoted-secret-reference YAML error at line 348. Corrected the two Secrets Manager value references and reran validation successfully.
+- Installed `cfn-lint` version `1.64.0` only in a temporary local environment and validated both templates against the `us-west-2` resource schemas with zero findings.
+- Added the same pinned `cfn-lint` step to GitHub Actions so pull requests and main-branch changes validate the AWS templates alongside the Java 21 Maven suite.
+- Updated the root README with the zero-spend evidence, validation commands, explicit non-provisioning warning, and links to the runbook and system design.
+- Confirmed that no application AWS resource was created during this work; the practical cloud evidence consists of identity security, CLI configuration, cost controls, architecture decisions, versioned IaC, AWS API validation, local linting, and CI enforcement.
+
+References:
+
+- [Amazon ECR pricing](https://aws.amazon.com/ecr/pricing/)
+- [Create an Amazon ECR private repository](https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-create.html)
+- [AWS CloudFormation validate-template](https://docs.aws.amazon.com/cli/latest/reference/cloudformation/validate-template.html)
+- [CloudFormation validation best practices](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/best-practices.html#validating-templates)
+- [CloudFormation pricing FAQ](https://aws.amazon.com/cloudformation/faqs/)
+
+### Plan for Tuesday — Final Zero-Spend Verification and Presentation
+
+1. Run the full Java 21 Maven verification suite and record the final test count.
+2. Run `cfn-lint` and AWS `validate-template` for both CloudFormation files and retain the successful command evidence.
+3. Rebuild the local non-root Docker image and repeat the health and OpenAPI smoke checks.
+4. Run the complete create, read, edit, submit, search, and claim flow through Swagger locally.
+5. Demonstrate the simultaneous-claim test, stale-version response, availability timeout/retry/circuit behavior, correlation ID, and health endpoint.
+6. Walk through the AWS target diagram and explain ECR, ECS Fargate, ALB, RDS, Secrets Manager, CloudWatch, IAM roles, and security-group relationships without claiming that they were provisioned.
+7. Explain the difference between `validate-template` and stack deployment, including why validation was selected for zero-spend mode.
+8. Confirm once more that no unexpected billable resources exist in the selected Region and that the budget remains healthy.
+9. Rehearse the short project presentation using the gap-to-project traceability table and the evidence committed in each focused change.
