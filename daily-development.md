@@ -422,9 +422,110 @@ December 19 was a weekend day with no scheduled training. I do not normally plan
 - Ran the complete Java 21 verification and packaging process: 70 tests passed with zero failures and zero errors, and the executable application JAR was created successfully.
 - Started Docker Desktop and successfully built the multi-stage `home-service-platform:local` image from a clean Java 21 container environment.
 - Ran the image as a temporary container and verified that `/actuator/health` returned `UP`, the OpenAPI contract was reachable, and the runtime process used the non-root `app` user.
-- Installed AWS CLI v2 and completed a read-only deployment preflight; no AWS profile, region, or account session was configured yet, so cloud resource creation remains blocked until authentication is selected.
+- Installed AWS CLI v2 and initially completed a read-only deployment preflight before configuring authentication; at that checkpoint no AWS profile, region, or account session existed, so cloud resource creation correctly remained blocked.
 - Kept the ECR push pending until an authenticated AWS account and target region are confirmed.
 - Kept observability, PostgreSQL migration, container packaging, CI, documentation, and daily-development work in separate explanatory commits.
+
+### AWS Account Safety, Region and IAM Identity Center Setup
+
+The first AWS session was used only to establish a safe human-access path and confirm cost controls. No application infrastructure was provisioned during this setup. Account IDs, email addresses, Identity Center instance IDs, and the private access-portal URL are intentionally omitted from this repository.
+
+#### 1. Region Selection and Initial CLI Sign-In
+
+- Started the AWS CLI sign-in flow with `aws login` and selected `us-west-2`, which is the AWS code for **US West (Oregon)**.
+- Selected Oregon because the development location is Phoenix, Arizona, and Oregon is a practical nearby AWS Region for this single-region demonstration.
+- Kept the project in one Region to reduce configuration complexity, avoid cross-region data transfer and duplication, and make every later ECR, ECS, RDS, load-balancer, secret, and log resource easy to find and remove.
+- Confirmed the configured Region with `aws configure get region`, which returned `us-west-2`.
+- Used the initial root session only for account-level bootstrap checks. Root is not the normal development identity and will not be used by the application or ECS tasks.
+
+#### 2. Cost-Control and Empty-Account Preflight
+
+- Opened **AWS Console → Billing and Cost Management → Budgets** and retained the existing **My Zero-Spend Budget** rather than keeping a duplicate budget.
+- Removed the newly created duplicate budget after noticing that it displayed an unexpected forecast. This kept one clear source for billing alerts.
+- Confirmed that the retained budget showed no current actual spend at the time of the check.
+- Noted that an AWS Budget sends alerts but does **not** automatically stop resources or guarantee zero cost. Resource creation, Region selection, and cleanup must still be controlled manually.
+- Performed read-only checks in `us-west-2` and `us-east-1` for common chargeable resources. No EC2 instances, NAT gateways, RDS databases, Application Load Balancers, ECS resources, or ECR repositories were found at that checkpoint.
+- Confirmed that root multi-factor authentication was enabled before moving daily work to IAM Identity Center.
+
+Useful console entry points:
+
+- [AWS Management Console in US West Oregon](https://us-west-2.console.aws.amazon.com/console/home?region=us-west-2)
+- [AWS Billing and Cost Management Budgets](https://console.aws.amazon.com/costmanagement/home#/budgets/overview)
+- [AWS Budgets documentation](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)
+
+#### 3. Enabling IAM Identity Center
+
+- Opened **AWS Console → All services**, searched for **IAM Identity Center**, and selected **Enable IAM Identity Center**.
+- Chose an organization instance so account access, users, and permission sets can be managed centrally through IAM Identity Center instead of using the root user for daily work.
+- On **Instance configuration**, selected **Single-Region instance**.
+- Kept the primary Region as **US West (Oregon)**, which corresponds to `us-west-2`.
+- Did not select **Multi-Region instance** because this is a single-account learning project and does not require cross-region identity failover. Multi-Region would add operational complexity and could introduce customer-managed multi-region KMS key charges without improving the demonstration goal.
+- Kept **Encryption at rest** on the AWS-owned key. A customer-managed KMS key was unnecessary for this small learning environment and would introduce another billable and administratively sensitive resource.
+- Kept **Permission set** support enabled and left **Additional Region** as `None`.
+- Enabled the instance and confirmed that the IAM Identity Center organization instance was created successfully.
+
+Console and documentation:
+
+- [IAM Identity Center console in US West Oregon](https://us-west-2.console.aws.amazon.com/singlesignon/home?region=us-west-2)
+- [Enable IAM Identity Center](https://docs.aws.amazon.com/singlesignon/latest/userguide/enable-identity-center.html)
+- [Considerations for choosing an IAM Identity Center Region](https://docs.aws.amazon.com/singlesignon/latest/userguide/identity-center-region-considerations.html)
+
+#### 4. Identity Source, Portal URL and User
+
+- Opened **IAM Identity Center → Settings** and confirmed that the identity source was the built-in **Identity Center directory**.
+- Kept the default directory because no external corporate identity provider exists for this personal learning account. Connecting Microsoft Entra ID, Okta, or another external provider would add setup that the project does not need.
+- In **Settings → Identity source → AWS access portal URLs**, copied the **Dual-stack** access-portal URL using its copy button.
+- Chose the Dual-stack URL instead of the IPv4-only URL so the portal can work with both IPv4 and IPv6-capable networks.
+- The private URL follows the pattern `https://ssoins-<instance-id>.portal.us-west-2.app.aws`. The real instance identifier and full URL are intentionally not stored in Git.
+- Opened **IAM Identity Center → Users → Add user**, created the personal workforce user, and completed the review step.
+- Did not create or assign a group because the account currently has one user. In a team environment, groups such as administrators, developers, and read-only users would be preferable to direct user assignments.
+- Accepted the invitation sent by AWS, created the user's password, and signed in to the AWS access portal.
+
+#### 5. Permission Set and Account Assignment
+
+- Opened **IAM Identity Center → Permission sets → Create permission set**.
+- Selected the predefined `AdministratorAccess` permission set for the temporary bootstrap and deployment-learning identity.
+- Kept the default session duration so the access remains temporary and must be renewed instead of creating permanent access keys.
+- This administrator permission is only for the authenticated human setup identity. It will not be placed in the application, Docker image, Git repository, or ECS runtime configuration.
+- Opened **IAM Identity Center → AWS accounts**, selected the single AWS account, and chose **Assign users or groups**.
+- Selected the new IAM Identity Center user, selected `AdministratorAccess`, reviewed the assignment, and confirmed it.
+- Verified that the account page displayed one assigned user and the `AdministratorAccess` permission set.
+- Signed in to the AWS access portal, expanded the account, and selected `AdministratorAccess` to open the normal AWS Management Console without using the root user.
+
+Reference:
+
+- [Create a permission set](https://docs.aws.amazon.com/singlesignon/latest/userguide/howtocreatepermissionset.html)
+- [Assign user or group access to AWS accounts](https://docs.aws.amazon.com/singlesignon/latest/userguide/assignusers.html)
+
+#### 6. Configuring the Local AWS CLI with SSO
+
+- Ran `aws configure sso` to connect the terminal to IAM Identity Center with temporary SSO credentials rather than permanent access keys.
+- Entered `home-service-sso` as the SSO session name so the purpose of the cached browser session is recognizable.
+- Pasted the private Dual-stack URL copied from **IAM Identity Center → Settings → AWS access portal URLs** into the `SSO start URL` prompt.
+- Entered `us-west-2` as the **SSO Region** because the IAM Identity Center instance was created in Oregon.
+- Accepted the default registration scope `sso:account:access`; this permits the CLI to discover the AWS accounts and permission sets assigned to the signed-in user.
+- Approved the CLI authorization in the browser, selected the assigned account and `AdministratorAccess` role, and kept `us-west-2` as the default client Region.
+- Selected `json` as the CLI output format so command responses are structured and easy to inspect or query.
+- Named the profile `home-service`, producing an explicit project profile rather than relying on an ambiguous default profile.
+- Answered `n` when asked whether to configure AWS skills and the AWS MCP server for coding agents. Agent access was postponed until its permissions and guardrails can be reviewed separately.
+- Verified the authenticated identity with `aws sts get-caller-identity --profile home-service`. The returned ARN represented an assumed `AWSReservedSSO_AdministratorAccess` role, confirming that the CLI was no longer operating as root.
+- Verified the project Region with `aws configure get region --profile home-service`, which returned `us-west-2`.
+- Selected `aws logout` as the cleanup command for the earlier default `aws login` session. The `home-service` IAM Identity Center profile remains the named profile for subsequent commands.
+- Future AWS CLI commands will include `--profile home-service --region us-west-2` until a deliberately scoped deployment role replaces the broad bootstrap permission.
+
+CLI references:
+
+- [Configure the AWS CLI to use IAM Identity Center](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html)
+- [AWS CLI browser sign-in and logout](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html)
+- [AWS root user security recommendations](https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html)
+
+#### 7. Security Decisions Carried Forward
+
+- Do not store root credentials, SSO tokens, account IDs, personal email addresses, access-portal URLs, database passwords, or generated access keys in Git.
+- Do not create long-lived IAM access keys for this deployment; use the `home-service` SSO profile for local administrative work.
+- Do not reuse the human `AdministratorAccess` permission set as the ECS task role. ECS will receive a separate least-privilege runtime role containing only the permissions required by the application.
+- Mask account IDs, email addresses, role-session identifiers, and private portal details in screenshots shared outside the private setup session.
+- Keep all initial resources in `us-west-2`, tag them consistently, monitor the existing budget, and remove learning resources immediately after the final demonstration.
 
 ### Plan for Tuesday — Final AWS Connection and Deployment
 
