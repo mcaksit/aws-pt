@@ -59,6 +59,10 @@ public class AssignmentController {
             @ApiResponse(
                     responseCode = "409",
                     description = "Service request is not available to claim",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(
+                    responseCode = "503",
+                    description = "Professional availability service is temporarily unavailable",
                     content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @PostMapping("/{requestId}/claim")

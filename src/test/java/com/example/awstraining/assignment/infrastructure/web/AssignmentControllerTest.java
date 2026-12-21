@@ -3,6 +3,7 @@ package com.example.awstraining.assignment.infrastructure.web;
 import com.example.awstraining.assignment.application.ClaimServiceRequestService;
 import com.example.awstraining.assignment.application.ServiceRequestNotAvailableException;
 import com.example.awstraining.assignment.application.ProfessionalNotAvailableException;
+import com.example.awstraining.assignment.application.AvailabilityServiceUnavailableException;
 import com.example.awstraining.assignment.domain.Assignment;
 import com.example.awstraining.request.application.ServiceRequestNotFoundException;
 import com.example.awstraining.shared.infrastructure.web.GlobalApiExceptionHandler;
@@ -99,6 +100,22 @@ class AssignmentControllerTest {
                                 """.formatted(professionalId)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PROFESSIONAL_NOT_AVAILABLE"));
+    }
+
+    @Test
+    void shouldReturnServiceUnavailableWhenAvailabilityCannotBeVerified() throws Exception {
+        UUID professionalId = UUID.randomUUID();
+        when(claimService.claim(any())).thenThrow(new AvailabilityServiceUnavailableException(
+                professionalId,
+                new IllegalStateException("provider unavailable")));
+
+        mockMvc.perform(post("/v1/service-requests/{requestId}/claim", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"professionalId":"%s"}
+                                """.formatted(professionalId)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AVAILABILITY_SERVICE_UNAVAILABLE"));
     }
 
     @Test
