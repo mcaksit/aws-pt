@@ -151,15 +151,33 @@ Optional values include `DB_MAX_POOL_SIZE`, `DB_MIN_IDLE`, `DB_CONNECTION_TIMEOU
 
 No production credential belongs in Git. On AWS, non-secret configuration belongs in the ECS task environment and credentials should be injected from Secrets Manager.
 
-## AWS Deployment Stage
+## AWS Infrastructure Stage
 
-Application implementation and production packaging are ready. The remaining stage is infrastructure connection and deployment:
+The project uses a zero-spend validation mode by default. The production target still uses ECR, ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, and CloudWatch, but the repository does not claim that these billable resources currently exist.
 
-1. create ECR and push the container image;
-2. provision RDS PostgreSQL and store credentials in Secrets Manager;
-3. create the ECS Fargate task/service and inject the production variables;
-4. route traffic through an Application Load Balancer using `/actuator/health`;
-5. send application logs and metrics to CloudWatch;
-6. run health and API smoke tests against the deployed URL.
+Completed AWS and DevOps evidence includes:
 
-The repository does not claim that these AWS resources already exist. They are the final deployment exercise.
+1. one-region selection in `us-west-2` with an existing budget and empty-resource preflight;
+2. IAM Identity Center, an SSO CLI profile, always-on MFA, and removal of the initial root CLI session;
+3. a non-root Java 21 container build and local health/OpenAPI smoke test;
+4. separate CloudFormation templates for the image registry and application infrastructure;
+5. successful local `cfn-lint` and AWS `validate-template` checks, plus the same pinned lint step in CI;
+6. explicit network, secret, IAM, health-check, logging, alarm, retention, and cleanup decisions.
+
+Validate the target templates without provisioning resources:
+
+```bash
+aws cloudformation validate-template \
+  --template-body file://infra/cloudformation/registry.yaml \
+  --profile home-service \
+  --region us-west-2
+
+aws cloudformation validate-template \
+  --template-body file://infra/cloudformation/application.yaml \
+  --profile home-service \
+  --region us-west-2
+```
+
+These commands validate templates; they do not create stacks. Do not run `create-stack`, `deploy`, ECR image push, or console resource creation without an explicit price review, approval, cleanup deadline, and post-cleanup inventory check.
+
+The detailed decisions, step-by-step validation flow, limitations, and future approval gate are documented in the [AWS infrastructure validation runbook](infra/cloudformation/README.md). The broader trade-offs and gap mapping are documented in the [system design](docs/system-design/README.md).
