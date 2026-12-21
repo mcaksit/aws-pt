@@ -368,15 +368,31 @@ December 19 was a weekend day with no scheduled training. I do not normally plan
 - Ran the complete Java 21 test suite: 47 tests passed with zero failures and zero errors.
 - Kept domain/application behavior, REST exposure, and tests in separate focused commits.
 
-### Planned Next Steps
+### Additional Weekend Implementation — Focused Workflow Completion
 
-1. **Introduce the security boundary.** Add Spring Security and an authenticated user context before trusting `customerId` or `professionalId` values supplied by clients.
-2. **Separate local and production database behavior.** Keep H2 for fast tests, introduce versioned database migrations, and stop relying on `ddl-auto=create-drop` outside the local development profile.
-3. **Implement explicit request submission.** Add `POST /v1/service-requests/{id}/submission` so only a valid `DRAFT` can become `OPEN`; clients must not set lifecycle status directly.
-4. **Add submission idempotency and transactional outbox.** Persist the state change, idempotency record, and `ServiceRequestOpened` event in one local transaction before adding an asynchronous publisher.
-5. **Add the open-request search projection.** Implement bounded pagination and filters for status, category, and area without exposing private customer details.
-6. **Apply authenticated authorization to claim.** Obtain the professional identity from the authenticated principal and preserve the existing optimistic-lock and uniqueness safeguards.
-7. **Continue the workflow incrementally.** Add release and appointment scheduling only after submission, search, and secured claiming are stable and covered by integration tests.
-8. **Add operational foundations.** Introduce health endpoints, structured logging, correlation propagation, metrics, and tracing before deployment work.
+- Rechecked the system design against the identified development gaps and reduced the implementation target to one explainable journey: create, read or edit, submit, search, and claim.
+- Kept the architecture as a modular monolith and represented service-communication knowledge through one focused availability boundary instead of introducing multiple deployable services.
+- Updated the system-design visuals, requirements, data model, API outline, failure scenarios, AWS deployment view, verification plan, and gap traceability around the focused scope.
+- Implemented `POST /v1/service-requests/{requestId}/submission` as an explicit business command rather than allowing clients to set lifecycle status directly.
+- Made repeated submission safe: an already-open request stays open and preserves its original submission timestamp.
+- Added `submittedAt` to the response model and mapped invalid lifecycle transitions to the shared `422 INVALID_STATE_TRANSITION` error contract.
+- Added `GET /v1/service-requests?category=PLUMBING&page=0&size=20` for professional discovery of open work.
+- Used a Spring Data projection so the search selects only request ID, category, broad area, and creation time instead of loading or exposing the complete entity.
+- Added bounded pagination, stable sorting, and a database index covering status, category, and creation time.
+- Added application, repository, controller, integration, OpenAPI, pagination, redaction, and query-behavior tests for submission and search.
+- Introduced `ProfessionalAvailabilityPort` so claim orchestration depends on an application-owned contract rather than a concrete HTTP client.
+- Split claim orchestration from `ClaimServiceRequestTransaction`, ensuring a remote-capable availability check completes before the local database transaction starts.
+- Added a local availability adapter so Swagger demonstrations remain self-contained while preserving the same port for a later HTTP adapter.
+- Added a clear `409 PROFESSIONAL_NOT_AVAILABLE` response and verified that an unavailable professional never reaches persistence.
+- Ran the complete Java 21 test suite after the availability-boundary change: 61 tests passed with zero failures and zero errors.
+- Kept system-design alignment, submission, search, API-documentation alignment, and transaction-boundary work in separate focused commits.
 
-This order keeps each change explainable and testable while avoiding a premature jump to messaging, microservices, or cloud deployment before the core workflow is secure and stable.
+### Next Development Steps After Saturday
+
+1. Add the HTTP availability adapter with explicit connect and read timeouts.
+2. Apply bounded retry only to the idempotent availability read and protect repeated failures with a circuit breaker.
+3. Add a real simultaneous-claim integration test to prove one winner at the HTTP/application/database boundary.
+4. Add correlation propagation, structured request-outcome logging, Actuator health, and focused metrics.
+5. Prepare versioned PostgreSQL migrations and a production database profile while keeping H2 for fast local tests.
+6. Package the application as a container, add repeatable CI verification, and document the complete Swagger demo flow.
+7. Leave AWS resource connection, environment-specific secrets, deployment, dashboards, alarms, and final smoke testing as the final infrastructure stage.
