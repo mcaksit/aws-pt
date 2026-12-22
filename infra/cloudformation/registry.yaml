@@ -1,8 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  Cost-reviewed ECR target for the Home Service Platform. Validate this template
-  without creating a stack unless an explicit deployment budget is approved.
+  Cost-reviewed ECR target for the Home Service Platform. The default workflow
+  validates only; stack creation requires an explicit deployment budget approval.
 
+# A parameter is an input supplied when the stack is created. Keeping the name
+# configurable lets another environment reuse this template without editing it.
 Parameters:
   RepositoryName:
     Type: String
@@ -11,17 +13,31 @@ Parameters:
     AllowedPattern: "[a-z][a-z0-9._/-]{1,255}"
 
 Resources:
+  # ECR (Elastic Container Registry) is a private Docker-image library in AWS.
+  # ECS downloads the application image from this repository before starting a task.
   ApplicationRepository:
     Type: AWS::ECR::Repository
+    # The repository belongs only to the temporary demo, so stack deletion should
+    # remove it instead of leaving a chargeable resource behind.
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
     Properties:
       RepositoryName: !Ref RepositoryName
+      # EmptyOnDelete also removes contained images. Without it, CloudFormation
+      # cannot delete a non-empty repository and demo cleanup can fail.
+      EmptyOnDelete: true
+      # An immutable tag cannot be moved from one image to another. A deployment
+      # therefore keeps referring to exactly the image that was tested.
       ImageTagMutability: IMMUTABLE
+      # Basic scanning inspects operating-system and language packages after push.
+      # A successful scan means the scan ran; findings still require review.
       ImageScanningConfiguration:
         ScanOnPush: true
+      # AWS encrypts the stored image layers with an AWS-managed AES-256 key.
+      # No customer-managed KMS key is needed for this short personal demo.
       EncryptionConfiguration:
         EncryptionType: AES256
+      # Retaining only three images prevents old demo builds from accumulating.
       LifecyclePolicy:
         LifecyclePolicyText: >-
           {"rules":[{"rulePriority":1,"description":"Keep only the three most recent images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":3},"action":{"type":"expire"}}]}
@@ -34,6 +50,8 @@ Resources:
           Value: explicit-approval-required
 
 Outputs:
+  # Outputs are safe identifiers that another stack or deployment command needs.
+  # They do not expose Docker credentials or any application secret.
   RepositoryName:
     Description: Name used by the image build and push workflow.
     Value: !Ref ApplicationRepository

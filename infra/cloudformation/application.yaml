@@ -1,8 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  Production target architecture for the Home Service Platform. This template
-  contains billable resources and is validated, not deployed, in zero-spend mode.
+  Production target architecture for the Home Service Platform. The default
+  workflow validates only; deployment of billable resources requires approval.
 
+# Parameters are deployment-time inputs. Values such as the image URI and the
+# presenter's temporary IP change between demos, so they must not be hard-coded.
 Parameters:
   ImageUri:
     Type: String
@@ -53,6 +55,9 @@ Parameters:
     Default: 10.42.11.0/24
 
 Resources:
+  # --- Network boundary -------------------------------------------------------
+  # The VPC is the application's isolated AWS network. Two public subnets host
+  # the load balancer and Fargate tasks; two non-public subnets host only RDS.
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
@@ -160,6 +165,9 @@ Resources:
       RouteTableId: !Ref PublicRouteTable
       SubnetId: !Ref PublicSubnetTwo
 
+  # --- Firewall rules ---------------------------------------------------------
+  # Security groups are stateful virtual firewalls. Traffic follows one narrow
+  # path: presenter's /32 IP -> ALB:80 -> ECS:8080 -> PostgreSQL:5432.
   LoadBalancerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -213,6 +221,9 @@ Resources:
         - Key: Project
           Value: home-service-platform
 
+  # --- Database credentials and persistence ----------------------------------
+  # Secrets Manager generates the password. CloudFormation passes references,
+  # never a password literal stored in this YAML or in Git.
   DatabaseSecret:
     Type: AWS::SecretsManager::Secret
     DeletionPolicy: Delete
@@ -261,6 +272,9 @@ Resources:
         - Key: CostMode
           Value: explicit-approval-required
 
+  # --- Logs and container scheduler ------------------------------------------
+  # CloudWatch receives stdout/stderr from the container. One-day retention is
+  # deliberate for a temporary demo and limits stored log data.
   ApplicationLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Delete
@@ -283,6 +297,8 @@ Resources:
         - Key: Project
           Value: home-service-platform
 
+  # The execution role is used by ECS before the application starts: pull the
+  # ECR image, read the named database secret, and publish CloudWatch logs.
   TaskExecutionRole:
     Type: AWS::IAM::Role
     Properties:
@@ -310,6 +326,8 @@ Resources:
         - Key: Project
           Value: home-service-platform
 
+  # The task role is the application's AWS identity after startup. It has no
+  # policies because the current Java code does not call AWS APIs directly.
   ApplicationTaskRole:
     Type: AWS::IAM::Role
     Properties:
@@ -326,6 +344,8 @@ Resources:
         - Key: Project
           Value: home-service-platform
 
+  # A task definition is the container launch recipe: image, CPU, memory,
+  # architecture, environment, secrets, health check, and log destination.
   ApplicationTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
@@ -361,6 +381,8 @@ Resources:
             - Name: SWAGGER_UI_ENABLED
               Value: !Ref OpenApiEnabled
           Secrets:
+            # ECS resolves these two values from Secrets Manager at task start.
+            # They are not printed in CloudFormation parameters or source files.
             - Name: DB_USERNAME
               ValueFrom: !Sub "${DatabaseSecret}:username::"
             - Name: DB_PASSWORD
@@ -383,6 +405,9 @@ Resources:
         - Key: Project
           Value: home-service-platform
 
+  # --- Public entry point -----------------------------------------------------
+  # The ALB owns the temporary HTTP address. It forwards only healthy traffic to
+  # the target group; ECS tasks are not meant to be opened directly by the user.
   ApplicationLoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
@@ -423,6 +448,8 @@ Resources:
         - Type: forward
           TargetGroupArn: !Ref ApplicationTargetGroup
 
+  # The ECS service keeps the requested number of tasks running and replaces an
+  # unhealthy task. Fargate supplies compute without managing an EC2 server.
   ApplicationService:
     Type: AWS::ECS::Service
     DependsOn:
@@ -455,6 +482,9 @@ Resources:
         - Key: Environment
           Value: demo
 
+  # --- Basic observability ----------------------------------------------------
+  # The alarm detects sustained high CPU; the dashboard gives a small operational
+  # view without enabling the more expensive Container Insights feature.
   HighCpuAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -501,6 +531,8 @@ Resources:
         }
 
 Outputs:
+  # Outputs make the temporary demo endpoints easy to find in CloudFormation.
+  # DatabaseEndpoint is private metadata; it must not be published in screenshots.
   ApplicationUrl:
     Description: Optional approved deployment URL.
     Value: !Sub http://${ApplicationLoadBalancer.DNSName}
