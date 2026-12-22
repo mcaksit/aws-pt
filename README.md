@@ -9,6 +9,7 @@ A customer creates and edits a home-repair request, publishes it, and a professi
 - [Learning resources](docs/README.md)
 - [Beginner AWS vocabulary and safe demo evidence guide](docs/aws-basics-and-demo-guide.md)
 - [AWS from-zero setup, deployment, and cleanup guide](infra/README.md)
+- [Redacted temporary AWS live-demo evidence](docs/aws-live-demo-evidence.md)
 
 ## Architecture
 
@@ -155,7 +156,7 @@ No production credential belongs in Git. On AWS, non-secret configuration belong
 
 ## AWS Infrastructure Stage
 
-The project uses a zero-spend validation mode by default. The production target uses ECR, ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, and CloudWatch. On December 21, 2026, these resources were also created for one explicitly approved, IP-restricted, time-boxed demonstration. That temporary deployment is not the normal repository workflow and must be deleted after evidence capture; the same templates remain independently valid without deployment.
+The project uses a zero-spend validation mode by default. The production target uses ECR, ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, and CloudWatch. On December 21, 2026, these resources were also created for one explicitly approved, IP-restricted, time-boxed demonstration. That temporary deployment was deleted after evidence capture; the same templates remain independently valid without deployment.
 
 Completed AWS and DevOps evidence includes:
 
@@ -164,7 +165,8 @@ Completed AWS and DevOps evidence includes:
 3. a non-root Java 21 container build and local health/OpenAPI smoke test;
 4. separate CloudFormation templates for the image registry and application infrastructure;
 5. successful local `cfn-lint` and AWS `validate-template` checks, plus the same pinned lint step in CI;
-6. explicit network, secret, IAM, health-check, logging, alarm, retention, and cleanup decisions.
+6. explicit network, secret, IAM, health-check, logging, alarm, retention, and cleanup decisions;
+7. redacted live evidence followed by zero-count inventory verification across the deployed AWS services.
 
 Validate the target templates without provisioning resources:
 
