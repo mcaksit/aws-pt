@@ -9,6 +9,11 @@ commands use placeholders and the named `home-service` profile. Never copy a rea
 account ID, email address, portal URL, public IP, password, session token, database
 endpoint, or full ARN into this repository.
 
+The first section explains the architecture in beginner-friendly Turkish and ties
+each AWS service to a concrete request in this project. The remaining sections keep
+the operational commands in English so the guide also matches AWS Console, CLI,
+CloudFormation, and interview terminology.
+
 Related documents:
 
 - [Beginner AWS vocabulary and screenshot guide](../docs/aws-basics-and-demo-guide.md)
@@ -17,7 +22,7 @@ Related documents:
 - [Application template](cloudformation/application.yaml)
 - [Daily development record](../daily-development.md)
 
-## 1. The Architecture in One Minute
+## 1. Mimariyi Önce Bir Dakikada Sonra Detaylı Anlamak
 
 ```text
 Developer
@@ -39,6 +44,417 @@ Secrets Manager -> database credentials injected when the ECS task starts
 CloudFormation -> creates, updates, and deletes the infrastructure
 IAM Identity Center + SSO + MFA -> authenticates the human operator
 ```
+
+### 1.1 `Presenter -> ALB -> ECS task` ne demektir?
+
+Bu satır, sunum sırasında tarayıcıdan veya `curl` ile gönderilen bir HTTP isteğinin
+Spring Boot uygulamasına hangi kapılardan geçerek ulaştığını özetler.
+
+- **Presenter**, uygulamayı deneyen kişidir. Bu kişi Swagger UI'ı açabilir,
+  `/actuator/health` adresini kontrol edebilir veya bir servis talebi oluşturabilir.
+  Presenter bir AWS servisi değildir; geçici demo URL'sini kullanan insandır.
+- **ALB**, internete bakan kontrollü giriş kapısıdır. Presenter doğrudan container'ın
+  IP adresine gitmez. İstek önce ALB'ye gelir.
+- **Target group**, ALB'nin arkasındaki sağlıklı uygulama hedeflerinin listesidir.
+  ALB yalnızca health check'i geçen hedefe trafik yollar.
+- **ECS task**, Spring Boot container'ının gerçekten çalışan örneğidir. Bu projede
+  container `8080` portunu dinler.
+
+Basit benzetme:
+
+```text
+Presenter = binaya gelen ziyaretçi
+ALB       = güvenlik ve danışma masası
+Target group = o anda hizmet verebilen odaların listesi
+ECS task  = işi gerçekten yapan çalışan oda
+RDS       = kalıcı dosya arşivi
+CloudWatch = güvenlik kamerası, olay günlüğü ve gösterge paneli
+```
+
+Bu benzetmede ALB işi yapmaz ve veriyi saklamaz. Yalnızca isteği doğru ve sağlıklı
+uygulama örneğine iletir.
+
+```mermaid
+flowchart LR
+    Presenter["Presenter<br/>Browser, Swagger or curl"]
+    Internet["Internet"]
+    ALB["Application Load Balancer<br/>HTTP port 80"]
+    TG["Target group<br/>Healthy IP targets"]
+    Task["ECS Fargate task<br/>Spring Boot on port 8080"]
+    RDS["RDS PostgreSQL<br/>Private database"]
+    Logs["CloudWatch Logs<br/>Central application logs"]
+    Secrets["Secrets Manager<br/>Generated DB credentials"]
+
+    Presenter -->|"HTTP request"| Internet
+    Internet -->|"Only the allowed presenter IP"| ALB
+    ALB -->|"Forward"| TG
+    TG -->|"HTTP 8080"| Task
+    Task -->|"JDBC 5432"| RDS
+    Task -->|"stdout and stderr"| Logs
+    Secrets -.->|"Injected at task startup"| Task
+```
+
+### 1.2 Projede bir HTTP isteği adım adım nasıl ilerler?
+
+Örnek olarak presenter'ın Swagger üzerinden yeni bir ev hizmeti talebi oluşturduğunu
+düşünelim:
+
+```http
+POST /v1/service-requests
+```
+
+1. Tarayıcı isteği ALB'nin geçici DNS adresine gönderir.
+2. ALB security group'u kaynağı kontrol eder. Demo sırasında yalnızca önceden verilen
+   presenter public IP adresi `/32` kuralıyla kabul edilir.
+3. ALB, target group içindeki sağlıklı ECS task'ını seçer. Sağlık kontrolü
+   `GET /actuator/health` çağrısının `200` dönmesine dayanır.
+4. İstek ECS task'ının `8080` portuna iletilir.
+5. Spring Boot içindeki `ServiceRequestController` isteği ve doğrulama kurallarını
+   karşılar.
+6. Application service iş akışını yürütür; persistence adapter talebi PostgreSQL'e
+   kaydeder.
+7. RDS sonucu uygulamaya, uygulama da HTTP yanıtını ALB üzerinden presenter'a döndürür.
+8. `CorrelationIdFilter`, isteğe bir correlation ID ekler ve güvenli sonuç kaydını
+   stdout'a yazar.
+9. ECS `awslogs` log driver bu satırı CloudWatch Logs'a gönderir.
+
+Örnek güvenli log satırı şu anlamı taşır:
+
+```text
+http_request_completed method=POST path=/v1/service-requests status=201 durationMs=42
+```
+
+Bu log request body, müşteri açıklaması, parola veya database credential içermez.
+Yalnızca operasyon sırasında gereken yöntem, yol, durum ve süre bilgisini taşır.
+
+### 1.3 ALB neden gerekli?
+
+Container'a doğrudan erişim vermek kısa vadede daha kolay görünebilir, fakat çalışan
+task yeniden başladığında IP adresi değişebilir. Ayrıca doğrudan erişim, sağlık
+kontrolü ve merkezi trafik yönetimi gibi sınırları ortadan kaldırır.
+
+ALB bu projede dört işi yapar:
+
+1. Presenter için tek bir giriş adresi sağlar.
+2. Yalnızca target group tarafından sağlıklı kabul edilen task'a trafik gönderir.
+3. Uygulama task'ının `8080` portunu doğrudan internete açmak yerine security group
+   zincirinin arkasında tutar.
+4. Bir task yenisiyle değişse bile presenter'ın kullandığı giriş adresini sabit tutar.
+
+Bu demo ALB listener'ını HTTP `80` portunda çalıştırır. Bu seçim kısa süreli ve IP
+kısıtlı eğitim demosu içindir. Gerçek production ortamında domain, ACM sertifikası,
+HTTPS listener ve HTTP'den HTTPS'e yönlendirme eklenmelidir.
+
+ALB'nin arkasındaki **target group**, uygulamanın adres defteri gibidir:
+
+```text
+ALB
+  |
+  +-- Target group
+        |
+        +-- task IP:8080 -> Healthy
+        +-- future task IP:8080 -> Initial or Healthy
+```
+
+Health check başarısızsa ALB o task'a kullanıcı isteği göndermez. ECS service de
+uzun süre sağlıksız kalan task'ı değiştirerek istenen task sayısını korumaya çalışır.
+
+### 1.4 ECS service, task definition, task ve Fargate farkı
+
+Bu dört kavram birbirine yakın görünür, fakat görevleri farklıdır:
+
+| Kavram | Basit anlamı | Bu projedeki karşılığı |
+| --- | --- | --- |
+| Task definition | Çalıştırma tarifi | ARM64 Linux, 256 CPU unit, 512 MiB memory, image URI, port `8080`, environment, secret, health check ve log ayarları |
+| Task | Tariften başlatılan çalışan örnek | İçinde Spring Boot uygulamasının çalıştığı container |
+| ECS service | Gözetmen | Varsayılan olarak bir task'ın çalışır durumda kalmasını sağlar ve bozuk task'ı yeniler |
+| Fargate | Yönetilen çalışma kapasitesi | EC2 sunucusu kurmadan task için CPU ve memory sağlar |
+
+ECS service uygulama kodu değildir. Spring Boot endpoint'lerini bilmez; yalnızca
+task'ın çalışması, deployment durumu ve health bilgisiyle ilgilenir.
+
+```mermaid
+flowchart TD
+    Definition["Task definition<br/>How the container must run"]
+    Service["ECS service<br/>Keep desired count running"]
+    Fargate["Fargate<br/>Provide CPU and memory"]
+    Task["Task<br/>Running Spring Boot container"]
+
+    Definition --> Service
+    Service -->|"Start or replace"| Task
+    Fargate -->|"Compute capacity"| Task
+```
+
+Örneğin task içindeki Java process çökerse, tek başına Docker image bunu düzeltemez.
+ECS service istenen sayının altına düşüldüğünü görür ve task definition'dan yeni bir
+task başlatır.
+
+### 1.5 RDS ve Secrets Manager neden ayrı servislerdir?
+
+ECS task geçicidir. Deployment, crash veya health check nedeniyle silinip yeniden
+oluşturulabilir. Servis taleplerini yalnızca container belleğinde saklasaydık yeni
+task başladığında bütün veriler kaybolurdu. Bu nedenle production profile kalıcı
+veriyi RDS PostgreSQL'de tutar.
+
+```mermaid
+flowchart LR
+    Task1["Old ECS task"] -->|"Write service request"| RDS["RDS PostgreSQL"]
+    Task1 -.->|"Task replaced"| Task2["New ECS task"]
+    Task2 -->|"Read existing request"| RDS
+```
+
+RDS bu projede:
+
+- internetten erişilemez (`PubliclyAccessible: false`);
+- yalnızca application security group'tan gelen `5432` trafiğini kabul eder;
+- şemayı Flyway migration'ları ile oluşturur;
+- Hibernate tarafından `validate` modunda kontrol edilir;
+- kısa demo maliyetini sınırlamak için tek AZ, backupsız ve deletion protection
+  kapalı çalışır.
+
+Son üç tercih production önerisi değildir. Uzun ömürlü production ortamında Multi-AZ,
+backup retention, deletion protection ve kurtarma testi gerekir.
+
+Database parolası YAML içine yazılmaz. Secrets Manager deployment sırasında güçlü
+bir parola üretir. ECS task execution role yalnızca bu projeye ait secret'ı okuma
+yetkisine sahiptir ve değerleri task başlarken `DB_USERNAME` ile `DB_PASSWORD`
+olarak inject eder.
+
+**Önemli sınır:** Secret'ın Git'te bulunmaması loglara yazılabileceği anlamına gelmez.
+Uygulama environment değerlerini, JDBC URL içindeki hassas parçaları veya exception
+içindeki credential bilgisini loglamamalıdır.
+
+### 1.6 CloudWatch nedir ve bu projede ne yapar?
+
+CloudWatch, çalışan sistemin dışarıdan görülemeyen davranışını izlemek için kullanılan
+AWS servis ailesidir. Tek bir şey değildir; bu projede dört temel parçası vardır:
+
+| Parça | Cevapladığı soru | Projedeki örnek |
+| --- | --- | --- |
+| Logs | Uygulama ne yazdı ve hangi istek ne oldu? | `/ecs/home-service-platform` log group'undaki Spring Boot logları |
+| Metrics | Kaynak ne kadar kullanılıyor? | ECS CPU ve memory utilization |
+| Dashboard | Önemli metrikleri tek ekranda görebilir miyim? | `home-service-platform` dashboard'undaki CPU ve memory grafiği |
+| Alarm | Değer tehlikeli seviyede uzun süre kalırsa fark eder miyim? | CPU ortalaması 10 dakika boyunca yüzde 80'in üzerindeyse alarm |
+
+Logs ile metrics aynı veri değildir. Logs, uygulamanın yazdığı metin olaylarıdır.
+Metrics ise AWS servisinin belirli aralıklarla ürettiği sayısal ölçümlerdir. CPU
+grafiğini görebilmek için log satırlarını tek tek saymak gerekmez; ECS ilgili metriği
+CloudWatch'a ayrıca gönderir.
+
+#### CloudWatch Logs akışı
+
+Spring Boot, normalde logları container'ın stdout ve stderr çıkışlarına yazar. Bir
+Fargate task'ına terminalle bağlı olmadığımız için bu çıktıyı merkezi bir yerde
+toplamamız gerekir.
+
+```mermaid
+flowchart LR
+    App["Spring Boot<br/>Logger"]
+    Stdout["Container<br/>stdout and stderr"]
+    Driver["ECS awslogs<br/>log driver"]
+    Group["CloudWatch Log Group<br/>/ecs/home-service-platform"]
+    Stream["Log stream<br/>application/application/task-id"]
+    Query["Logs Insights query"]
+
+    App --> Stdout
+    Stdout --> Driver
+    Driver --> Group
+    Group --> Stream
+    Stream --> Query
+```
+
+Task silinse bile retention süresi boyunca log CloudWatch'ta incelenebilir. Demo
+log group'u maliyet ve veri ömrünü sınırlamak için yalnızca **bir gün** saklama
+süresine sahiptir. Production ortamında retention değeri kurumun operasyon ve
+uyumluluk ihtiyacına göre belirlenmelidir.
+
+Bu projede correlation ID özellikle önemlidir. Örneğin presenter hata aldığında
+response içindeki `X-Correlation-ID` değeriyle aynı isteğin logları bulunabilir.
+Bu, “bir hata oldu” demek yerine belirli request'in uygulama içindeki sonucunu
+izlemeyi sağlar.
+
+Örnek Logs Insights sorgusu:
+
+```text
+fields @timestamp, @message
+| filter @message like /http_request_completed/
+| sort @timestamp desc
+| limit 50
+```
+
+Yalnızca başarısız HTTP sonuçlarına yaklaşmak için:
+
+```text
+fields @timestamp, @message
+| filter @message like /http_request_completed/
+| filter @message like /status=4/ or @message like /status=5/
+| sort @timestamp desc
+| limit 50
+```
+
+#### Metric, dashboard ve alarm farkı
+
+- **Metric**, zaman içinde toplanan sayısal değerdir. Örneğin CPU utilization.
+- **Dashboard**, bir veya daha fazla metriğin okunabilir grafiğidir.
+- **Alarm**, metriği belirli kuralla değerlendirip `OK`, `ALARM` veya
+  `INSUFFICIENT_DATA` durumuna geçirir.
+
+Template'teki `HighCpuAlarm`, beş dakikalık iki periyodun ortalamasını kontrol eder.
+İki periyot da yüksek olduğunda, yani yaklaşık on dakika boyunca CPU yüzde 80'in
+üzerindeyse alarm durumuna geçer. Kısa ve tek bir CPU sıçraması bu nedenle hemen
+alarm üretmez.
+
+Bu demo alarmında SNS/e-posta action tanımlı değildir. Alarm CloudWatch'ta durum
+değiştirir fakat kimseye mesaj göndermez. Production ortamında alarmın gerçekten
+aksiyon aldırması için SNS, e-posta, PagerDuty benzeri bir hedef veya incident
+yönetimi entegrasyonu gerekir.
+
+Container Insights maliyeti düşük tutmak için kapalıdır. Buna rağmen ECS'nin temel
+CPU ve memory metrikleri dashboard için kullanılabilir. Daha ayrıntılı task ve
+container telemetrisi gerektiğinde maliyet değerlendirilerek Container Insights
+açılabilir.
+
+### 1.7 Network ve security group zinciri
+
+VPC, AWS içinde bu projeye ayrılmış sanal ağ sınırıdır. Subnet'ler bu ağı daha
+küçük bölümlere ayırır.
+
+```mermaid
+flowchart TB
+    Internet["Internet"]
+
+    subgraph VPC["VPC 10.42.0.0/16"]
+        subgraph Public["Public subnets"]
+            ALB["ALB"]
+            ECS["ECS Fargate task"]
+        end
+
+        subgraph Private["Database subnets without internet route"]
+            RDS["RDS PostgreSQL"]
+        end
+    end
+
+    Internet -->|"Presenter IP to port 80"| ALB
+    ALB -->|"ALB SG to app SG on 8080"| ECS
+    ECS -->|"App SG to DB SG on 5432"| RDS
+```
+
+Security group kuralları “hangi kaynak hangi porta ulaşabilir?” sorusunu cevaplar:
+
+```text
+Presenter public IP /32
+        -> ALB security group / port 80
+        -> Application security group / port 8080
+        -> Database security group / port 5432
+```
+
+Burada database security group “dünyadan 5432 kabul et” demez. Yalnızca application
+security group kimliğinden gelen bağlantıyı kabul eder. Benzer biçimde application
+task doğrudan presenter IP'sine açılmaz; yalnızca ALB security group'tan trafik alır.
+
+IP kısıtlaması authentication değildir. Yalnızca hangi internet adresinin ALB'ye
+ulaşabileceğini sınırlar; uygulamanın karşısındaki gerçek kullanıcıyı tanımasını
+sağlamaz. Bu projede `customerId` ve `professionalId` hâlâ request içinden gelir.
+Gerçek public production yayını öncesinde OIDC/OAuth 2.0 tabanlı login, token
+doğrulama ve kaynak sahipliği authorization kuralları ayrıca uygulanmalıdır.
+
+Demo task'ları public subnet'te public IP ile dışarı erişim kazanır, fakat inbound
+security group doğrudan internet trafiğini engeller. Bu, NAT Gateway maliyetinden
+kaçınmak için seçilmiş kısa süreli demo yaklaşımıdır. Production tasarımında task'lar
+private subnet'e taşınmalı; ECR, Logs ve Secrets Manager erişimi için VPC endpoint
+veya kontrollü NAT egress değerlendirilmelidir.
+
+### 1.8 Uygulama AWS'ye nasıl gelir?
+
+HTTP request akışı ile deployment akışı aynı şey değildir. Request akışında kullanıcı
+çalışan uygulamaya erişir. Deployment akışında geliştirici yeni uygulama paketini
+AWS'ye gönderir.
+
+```mermaid
+flowchart LR
+    Source["Java source code"]
+    Maven["Maven verify and package"]
+    Docker["Docker image"]
+    ECR["Private ECR repository"]
+    Definition["ECS task definition<br/>Immutable image URI"]
+    Service["ECS service"]
+    Task["New Fargate task"]
+
+    Source --> Maven
+    Maven --> Docker
+    Docker -->|"docker push"| ECR
+    Definition --> Service
+    Service --> Task
+    ECR -->|"Task pulls image at startup"| Task
+```
+
+- Git kaynak kodunu ve CloudFormation YAML dosyalarını saklar.
+- Maven kodu test eder ve JAR üretir.
+- Docker image, JAR ile Java runtime'ı birlikte paketler.
+- ECR bu deploy edilebilir image'ı özel repository içinde saklar.
+- Task definition tam ve immutable image URI'sini kullanır.
+- ECS service yeni task'ı başlatır; Fargate gerekli compute kapasitesini verir.
+
+Image tag'inin değişmez olması önemlidir. Aynı `latest` etiketini tekrar tekrar
+değiştirmek yerine `demo-c7f4ad2` gibi belirli bir tag veya digest kullanıldığında
+hangi kodun çalıştığı daha kolay kanıtlanır ve geri dönüş daha güvenli olur.
+
+### 1.9 CloudFormation bütün bunların neresindedir?
+
+CloudFormation çalışan uygulamanın request zincirinde bulunmaz. Bir kullanıcı
+`POST /v1/service-requests` gönderdiğinde istek CloudFormation'dan geçmez.
+CloudFormation, altyapıyı kuran ve yaşam döngüsünü yöneten araçtır.
+
+```text
+CloudFormation template = plan
+CloudFormation stack    = that plan's managed AWS resources
+```
+
+Bu projede iki ayrı stack vardır:
+
+1. **Registry stack**, ECR repository'yi oluşturur. Image buraya push edilir.
+2. **Application stack**, VPC, subnet, security group, ALB, ECS, RDS, Secrets
+   Manager, CloudWatch ve IAM rollerini oluşturur.
+
+Ayırma nedeni sıralamadır: önce repository oluşmalı, sonra image push edilmeli,
+ardından application stack o image URI'siyle kurulmalıdır. Temizlikte ters sıra
+izlenir: önce application stack, sonra registry stack silinir.
+
+`validate-template` yalnızca planın temel yapısını kontrol eder. Stack deployment
+ise gerçek ve ücret oluşturabilecek kaynakları meydana getirir.
+
+### 1.10 IAM rollerini birbirine karıştırmamak
+
+Bu projede üç farklı kimlik sınırı vardır:
+
+| Kimlik | Ne zaman kullanılır? | Yetki örneği |
+| --- | --- | --- |
+| Human SSO identity | Geliştirici AWS Console veya CLI kullandığında | Stack oluşturma, inceleme ve silme |
+| Task execution role | ECS, container başlamadan önce hazırlık yaparken | ECR image pull, belirtilen secret'ı okuma, CloudWatch log yazma |
+| Application task role | Spring Boot process çalışırken | Şu anda AWS API çağrısı yapmadığı için ek policy yok |
+
+Human için kullanılan geçici `AdministratorAccess`, container'a verilmez. Benzer
+şekilde execution role'un secret okuyabilmesi, Java uygulamasının bütün AWS
+hesabında yönetici olduğu anlamına gelmez. Her role yalnızca görevi için gereken
+izin verilmesi least privilege yaklaşımıdır.
+
+### 1.11 Hangi servis olmasaydı ne eksik kalırdı?
+
+| Servis | Olmasaydı bu projede ne olurdu? |
+| --- | --- |
+| ECR | ECS'nin güvenilir ve sürümlenmiş biçimde pull edeceği özel image deposu olmazdı. |
+| ECS service | Task çöktüğünde istenen kopya sayısını koruyan gözetmen olmazdı. |
+| Fargate | Container için EC2 sunucusu kurmak, yamalamak ve kapasite yönetmek gerekirdi. |
+| ALB | Sağlıklı task seçimi ve presenter için tek kontrollü giriş adresi olmazdı. |
+| RDS | Task değiştiğinde servis talebi verisinin kalıcılığı garanti edilemezdi. |
+| Secrets Manager | Database parolasını güvenli üretme ve task başlangıcında iletme sınırı zayıflardı. |
+| CloudWatch | Task silindikten sonra merkezi log, metrik, dashboard ve alarm kanıtı kalmazdı. |
+| CloudFormation | Ortamın aynı tanımdan tekrar kurulması, gözden geçirilmesi ve topluca silinmesi zorlaşırdı. |
+| IAM Identity Center | Günlük AWS işlemleri root veya uzun ömürlü access key kullanımına yaklaşırdı. |
+
+Bu mimarinin ana fikri, her servisin tek bir sorumluluğa sahip olmasıdır: ALB trafik,
+ECS çalışma durumu, RDS veri, Secrets Manager gizli değer, CloudWatch gözlem ve
+CloudFormation altyapı yaşam döngüsüyle ilgilenir.
 
 ## 2. Beginner Vocabulary
 
