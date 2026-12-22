@@ -750,7 +750,7 @@ Finally, the application must determine the overall batch processing status (COM
 
 ## 2026-12-22
 
-### Before Afternoon Training — Documentation Closure and AWS Architecture Review
+### Before Training — Documentation, AWS Architecture, and Security Review
 
 - Added the missing December 18 advanced Java, microservices reliability, JVM,
   Java 21, circuit-breaker, AWS scalability, and scheduled-events curriculum to
@@ -776,11 +776,9 @@ Finally, the application must determine the overall batch processing status (COM
   image-vulnerability remediation, ECS scaling, database high availability and
   backups, private-task networking, rate limiting, WAF, and actionable alert
   delivery as deliberate future production work.
-- Attempted a fresh Maven verification. The sandbox-safe dependency-cache issue was
-  resolved, but the local machine currently exposes Java 17 while the project and
-  previously compiled tests require Java 21. The latest retained Java 21 Surefire
-  reports still show 70 tests with zero failures and zero errors; no Java source was
-  changed during this documentation work.
+- Located the Homebrew JDK 21 installation, configured the verification command to
+  use it explicitly, and completed a clean Maven verification with 70 tests, zero
+  failures, and zero errors.
 - Expanded `infra/README.md` with a beginner-friendly Turkish architecture chapter
   while keeping the operational AWS CLI and CloudFormation terminology in English.
 - Explained `Presenter -> ALB -> target group -> ECS task -> RDS` through the
@@ -803,3 +801,21 @@ Finally, the application must determine the overall batch processing status (COM
 - Validated the updated Markdown structure, local links, code fences, and whitespace,
   and checked the documented ports, health path, retention period, and alarm values
   against the current CloudFormation template.
+- Updated Spring Boot from 3.5.7 to the final 3.5.x OSS release, 3.5.16, and updated
+  the PostgreSQL driver to 42.7.12.
+- Applied explicit Tomcat 10.1.62 and Jackson 2.21.7 security patch levels because
+  their fixes were released after the Spring Boot 3.5 dependency baseline.
+- Updated the runtime image build to install current Alpine security patches before
+  starting the service as the unprivileged `app` user.
+- Rebuilt and rescanned the local container image with Trivy. The Alpine result
+  improved from 19 high-severity findings to zero critical and zero high findings;
+  the Java result improved from eight critical and six high findings to two
+  scanner findings and zero high findings.
+- Reviewed the two remaining Spring MVC findings against the official advisories.
+  Their required XSLT view rendering and SSE view-fragment conditions are not used
+  by this REST API, so they are recorded as dependency-presence findings rather than
+  exploitable application paths. Moving to Spring Framework 7 remains the future
+  upgrade path instead of forcing an unplanned major migration into this review.
+- Re-ran the complete JDK 21 test suite after the dependency overrides, confirmed
+  the image runs as `uid=101(app)`, and verified that the container health endpoint
+  returns `UP` with liveness and readiness groups.

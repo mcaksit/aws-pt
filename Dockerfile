@@ -12,8 +12,11 @@ RUN ./mvnw --batch-mode -q -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
 
-# The service does not need operating-system root privileges at runtime.
-RUN addgroup -S app && adduser -S app -G app
+# Apply Alpine security fixes available at image-build time, then create the
+# unprivileged runtime identity used by the Java process.
+RUN apk upgrade --no-cache \
+    && addgroup -S app \
+    && adduser -S app -G app
 WORKDIR /app
 COPY --from=build /workspace/target/aws-personal-training-*.jar application.jar
 
