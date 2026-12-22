@@ -2,6 +2,10 @@
 
 This directory describes the production target architecture without requiring a paid AWS deployment. The default workflow is **validation only**. It does not create a CloudFormation stack, ECR repository, ECS task, load balancer, RDS database, secret, dashboard, alarm, or log group.
 
+For the complete beginner journey from the first AWS CLI login through IAM Identity
+Center, SSO, MFA, budgets, live deployment, evidence capture, and deletion, read
+[AWS From-Zero Guide](../README.md) first.
+
 ## Why CloudFormation Is Included
 
 The project gaps require practical AWS, system-design, DevOps, integration, and problem-solving evidence. A reviewable Infrastructure as Code definition demonstrates resource selection, dependencies, network boundaries, runtime configuration, IAM roles, secret delivery, observability, and cleanup behavior. AWS states that CloudFormation itself has no additional charge for standard `AWS::*` resources; charges come from resources created by a stack. This runbook therefore uses template validation and stops before stack creation.

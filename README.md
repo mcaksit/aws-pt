@@ -8,6 +8,7 @@ A customer creates and edits a home-repair request, publishes it, and a professi
 - [Daily development log](daily-development.md)
 - [Learning resources](docs/README.md)
 - [Beginner AWS vocabulary and safe demo evidence guide](docs/aws-basics-and-demo-guide.md)
+- [AWS from-zero setup, deployment, and cleanup guide](infra/README.md)
 
 ## Architecture
 
