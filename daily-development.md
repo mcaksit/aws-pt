@@ -637,6 +637,32 @@ tests. The same infrastructure can be recreated for the Wednesday, December 23,
 - Kept account IDs, personal email, public IP, Identity Center identifiers, private
   portal URL, full ARNs, database endpoint, and secret values out of committed evidence.
 
+#### 11. Screenshot Evidence and Confirmed AWS Cleanup
+
+- Captured the agreed live-demo evidence: CloudFormation stacks, an active ECS service
+  with one healthy running task, the immutable ECR image and scan summary, CloudWatch
+  query and live-tail correlation logs, the private available RDS instance, the healthy
+  ALB target, Swagger, the `UP` health response, and the successful bounded search.
+- Kept the ECR findings visible in the evidence (one critical, fourteen high, twelve
+  medium, and one low) instead of presenting a completed scan as a clean scan.
+- Marked screenshots for redaction before external sharing because the AWS console can
+  display account IDs, ARNs, repository URIs, database endpoints, resource IDs, VPC IDs,
+  task/private IP addresses, and temporary application URLs.
+- After screenshot completion was confirmed, deleted `home-service-application-demo`
+  first so ECS, ALB, RDS, Secrets Manager, CloudWatch, IAM, and VPC resources could be
+  removed in dependency order.
+- Deleted `home-service-registry-demo` second. `EmptyOnDelete: true` removed the demo
+  image with its private ECR repository.
+- Waited for both CloudFormation deletions to complete successfully; no delete failure
+  was reported.
+- Performed a post-cleanup inventory in `us-west-2`. Matching active CloudFormation
+  stacks, ECR repositories, ECS clusters, RDS instances, load balancers, target groups,
+  project-tagged VPCs, log groups, dashboards, alarms, and Secrets Manager secrets all
+  returned a count of zero.
+- The local source, CloudFormation templates, documentation, and optional Docker image
+  remain available for a deliberate future redeployment; they do not keep AWS resources
+  running or incur AWS runtime charges by themselves.
+
 > Afternoon training notes for December 21 remain intentionally pending and will be
 > added below this morning/personal-development record when the training content arrives.
 
