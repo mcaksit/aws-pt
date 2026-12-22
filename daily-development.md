@@ -318,6 +318,65 @@
 - Updated the root README with Maven Wrapper commands, the implemented API slice, local database behavior, and Swagger/OpenAPI links.
 - Kept build tooling, REST adapter, error contract, OpenAPI documentation, tests, and README updates in separate focused commits.
 
+### Afternoon Training Curriculum — Verbatim Source
+
+# Advanced Java, Microservices Reliability & AWS Scalability
+
+## 1. Database Query Optimization & SQL Performance Tuning
+*SQL Indexing, Composite Indexes, Execution Plans, EXPLAIN ANALYZE, Query Optimization, Join Strategies, N+1 Query Problem.*
+
+- [Use The Index, Luke – SQL Indexing & Performance Tuning Guide](https://use-the-index-luke.com/)
+- [PostgreSQL – Understanding Query Execution Plans with EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html)
+- [Vlad Mihalcea – N+1 Query Problem with JPA and Hibernate](https://vladmihalcea.com/n-plus-1-query-problem/)
+
+## 2. Idempotency, Distributed Transactions & Payment Reliability
+*Idempotency Key Generation, Key Uniqueness & Scope, Duplicate Transaction Prevention, Safe Retries, Exactly-Once Processing, Unknown Transaction Status, Payment Reconciliation.*
+
+- [AWS Builders' Library – Making Retries Safe with Idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/)
+- [AWS – Making Mutating Operations Idempotent](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp04.html)
+- [AWS Builder Center – Idempotency in Production Systems](https://builder.aws.com/content/3JTS8Vw9Psr9V08BRr9LSruTtev/backend-engineer-must-know-interview-concepts-for-production-series-part-1-idempotency-on-aws)
+- [Cybersource – Payment Transaction Timeout & Recovery Guide](https://developer.cybersource.com/docs/cybs/en-us/payments/developer/gpn/rest/payments/payments-intro/timeouts-intro.html)
+
+## 3. JVM Internals & Memory Management
+*Heap, Stack, Metaspace, Native Memory, Object Allocation, Garbage Collection, GC Roots, G1GC, ZGC, Memory Leaks, OutOfMemoryError.*
+
+- [Baeldung – JVM Run-Time Data Areas](https://www.baeldung.com/java-jvm-run-time-data-areas)
+- [Baeldung – Java Memory Beyond the Heap](https://www.baeldung.com/java-memory-beyond-heap)
+- [Oracle – Java 21 Garbage Collection Tuning Guide](https://docs.oracle.com/en/java/javase/21/gctuning/)
+- [Oracle – Troubleshooting Java Memory Leaks](https://docs.oracle.com/en/java/javase/21/troubleshoot/troubleshooting-memory-leaks.html)
+
+## 4. Java 21 Features & Virtual Thread Internals
+*Project Loom, Virtual vs. Platform Threads, Carrier Threads, Thread Scheduling, Mounting & Unmounting, Pinning, Stack Memory, Record Patterns, Pattern Matching for Switch, Sequenced Collections, Generational ZGC, Structured Concurrency (Preview).*
+
+- [Oracle – Inside Java 21: New Features Explained](https://blogs.oracle.com/javamagazine/java-inside-21-features/)
+- [Oracle – Virtual Threads: An Adoption Guide](https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html)
+- [Oracle – Significant Changes in Java 21](https://docs.oracle.com/en/java/javase/21/migrate/significant-changes-jdk-release.html)
+- [OpenJDK – JEP 444: Virtual Threads (Implementation & Memory Internals)](https://openjdk.org/jeps/444)
+
+## 5. Circuit Breaker Pattern & Microservices Resilience
+*Closed, Open & Half-Open States, Sliding Window, Failure Rate Threshold, Slow Call Threshold, Circuit Breaker Placement, Fallback, Retry, Timeout, Bulkhead.*
+
+- [AWS – Circuit Breaker Design Pattern](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html)
+- [Resilience4j – Circuit Breaker Internal Mechanism](https://resilience4j.readme.io/docs/circuitbreaker)
+- [Baeldung – Guide to Resilience4j with Spring Boot](https://www.baeldung.com/spring-boot-resilience4j)
+- [Spring – Circuit Breaker Implementation Tutorial](https://spring.io/guides/gs/cloud-circuit-breaker/)
+
+## 6. AWS Scalability, Sudden Traffic Spikes & Overload Protection
+*Horizontal & Vertical Scaling, ECS Auto Scaling, Load Balancing, Rate Limiting, Throttling, Load Shedding, CloudFront, Caching, SQS Buffering, Backpressure, Graceful Degradation.*
+
+- [AWS – Optimizing Amazon ECS Service Auto Scaling](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/capacity-autoscaling-best-practice.html)
+- [AWS Builders' Library – Using Load Shedding to Avoid Overload](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
+- [AWS – Request Throttling & Traffic Spike Management](https://docs.aws.amazon.com/wellarchitected/2025-02-25/framework/rel_mitigate_interaction_failure_throttle_requests.html)
+- [AWS – Fail Fast and Limit Queues](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp04.html)
+- [AWS – Flatten Demand Peaks with Caching, Buffering and Scaling](https://docs.aws.amazon.com/wellarchitected/latest/framework/sus03-bp02.html)
+
+## 7. AWS Scheduled Events & Task Automation
+*Amazon EventBridge Scheduler, Cron Expressions, Rate Expressions, One-Time Schedules, Scheduled ECS Tasks, Lambda, IAM Execution Roles, Retry Policies, Dead Letter Queues.*
+
+- [AWS – Getting Started with EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/getting-started.html)
+- [AWS – Scheduling Amazon ECS Tasks with EventBridge](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/tasks-scheduled-eventbridge-scheduler.html)
+- [AWS – Scheduling Lambda Functions with EventBridge](https://docs.aws.amazon.com/lambda/latest/dg/with-eventbridge-scheduler.html)
+
 ### Additional Implementation After the Training Session
 
 - Used the remaining development time after the training session ended earlier than planned to implement one additional, bounded system-design requirement.
@@ -331,8 +390,6 @@
 - Added application, controller, integration, validation, malformed-enum, persistence-flow, and OpenAPI tests for the new endpoint.
 - Ran the complete Java 21 test suite: 31 tests passed with zero failures and zero errors.
 - Kept the feature implementation and its tests in separate focused commits.
-
-> The detailed afternoon training topics and learning resources will be appended separately when the training notes are available.
 
 ## 2026-12-19
 
@@ -663,8 +720,21 @@ tests. The same infrastructure can be recreated for the Wednesday, December 23,
   remain available for a deliberate future redeployment; they do not keep AWS resources
   running or incur AWS runtime charges by themselves.
 
-> Afternoon training notes for December 21 remain intentionally pending and will be
-> added below this morning/personal-development record when the training content arrives.
+### Afternoon Training Curriculum — Verbatim Source
+
+# Mortgage Loan Batch Processing – Scenario-Based Coding Question
+
+Develop a Java application that processes a batch of mortgage loan records received from multiple lenders. Each record contains a loan ID, borrower name, loan amount, and loan status.
+
+The application must validate records according to predefined business rules, detect duplicate loan IDs, and retain only the first valid occurrence of each loan. Validation must be performed before duplicate detection. Invalid and duplicate records must be tracked separately with their specific error reasons.
+
+Valid and unique loan records must be grouped by status, and the number of loans in each group must be calculated. For approved loans, the application must calculate the total, average, highest, and lowest loan amounts using `BigDecimal` to ensure monetary precision.
+
+Approved loans must be sorted by loan amount in descending order and alphabetically by borrower name when amounts are equal.
+
+Finally, the application must determine the overall batch processing status (COMPLETED, COMPLETED_WITH_EXCEPTIONS, or FAILED) and dynamically generate a structured report containing processing statistics, approved loan details, validation errors, and monetary values formatted with two decimal places and thousands separators.
+
+**The main sub-problems involve** data modeling, input validation, duplicate detection, data filtering, grouping, aggregation, financial calculations, multi-field sorting, error classification, conditional logic, and report generation.
 
 ### Plan for Tuesday — Final Zero-Spend Verification and Presentation
 

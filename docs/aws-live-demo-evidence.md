@@ -6,9 +6,9 @@ screenshots, and smoke tests. It was deleted immediately after evidence capture.
 
 The screenshots below are publication-safe derivatives. Account identifiers, ARNs,
 repository URIs, generated database and load-balancer identifiers, endpoints, VPC
-identifiers, and private IP addresses are covered with opaque redaction bars. The
-unredacted source screenshots remain local under `docs/demo-assets/raw/` and are
-excluded from Git.
+identifiers, and private IP addresses are covered with opaque redaction bars.
+Unredacted source screenshots are not stored in this repository. The
+`docs/demo-assets/raw/` path remains Git-ignored to prevent accidental publication.
 
 ## 1. API surface
 
