@@ -747,3 +747,59 @@ Finally, the application must determine the overall batch processing status (COM
 7. Explain the difference between `validate-template` and stack deployment, including why validation was selected for zero-spend mode.
 8. Confirm once more that no unexpected billable resources exist in the selected Region and that the budget remains healthy.
 9. Rehearse the short project presentation using the gap-to-project traceability table and the evidence committed in each focused change.
+
+## 2026-12-22
+
+### Before Afternoon Training — Documentation Closure and AWS Architecture Review
+
+- Added the missing December 18 advanced Java, microservices reliability, JVM,
+  Java 21, circuit-breaker, AWS scalability, and scheduled-events curriculum to
+  the December 18 daily record without rewriting its source text.
+- Added the December 21 mortgage-loan batch-processing scenario to the December 21
+  daily record without rewriting its source text.
+- Verified programmatically that both supplied curriculum files appear byte for
+  byte inside the daily-development record.
+- Rechecked the public AWS demo evidence before publication. Confirmed that Git
+  tracks only the nine redacted derivatives and does not track the unredacted
+  `docs/demo-assets/raw/` path.
+- Confirmed that the raw screenshot path remains ignored so a future local source
+  image cannot be staged accidentally through a normal `git add` operation.
+- Re-ran OCR-oriented checks across the redacted screenshots for a 12-digit AWS
+  account ID, a complete ARN, an ECR repository URI, a private task IP, and a real
+  RDS endpoint. No publishable secret or complete account-specific identifier was
+  found. The remaining matches were a truncated ARN label and AWS's public RDS
+  certificate-download hostname.
+- Corrected the live-demo evidence text so it no longer claims that unredacted
+  screenshots are stored inside the repository.
+- Reviewed the current project boundary and separated “training/demo complete”
+  from “public production ready.” Recorded authentication and authorization, TLS,
+  image-vulnerability remediation, ECS scaling, database high availability and
+  backups, private-task networking, rate limiting, WAF, and actionable alert
+  delivery as deliberate future production work.
+- Attempted a fresh Maven verification. The sandbox-safe dependency-cache issue was
+  resolved, but the local machine currently exposes Java 17 while the project and
+  previously compiled tests require Java 21. The latest retained Java 21 Surefire
+  reports still show 70 tests with zero failures and zero errors; no Java source was
+  changed during this documentation work.
+- Expanded `infra/README.md` with a beginner-friendly Turkish architecture chapter
+  while keeping the operational AWS CLI and CloudFormation terminology in English.
+- Explained `Presenter -> ALB -> target group -> ECS task -> RDS` through the
+  project's real `POST /v1/service-requests` flow, including health checks, ports,
+  persistence, safe response logging, and correlation IDs.
+- Added six Mermaid diagrams covering request routing, ECS service and Fargate
+  responsibilities, task replacement with persistent RDS data, the CloudWatch log
+  pipeline, VPC and security-group boundaries, and the Docker-to-ECR-to-ECS
+  deployment flow.
+- Added a detailed CloudWatch explanation distinguishing logs, metrics, dashboards,
+  and alarms. Connected it to the `/ecs/home-service-platform` log group, Logs
+  Insights queries, one-day demo retention, the ECS CPU and memory dashboard, and
+  the existing ten-minute high-CPU alarm behavior.
+- Documented why ALB, ECR, ECS, Fargate, RDS, Secrets Manager, CloudWatch,
+  CloudFormation, and IAM Identity Center are each needed, and what responsibility
+  would be missing if each service were removed.
+- Clarified that presenter IP restriction is a network control rather than user
+  authentication, and that a real public deployment still requires token-based
+  identity and resource-level authorization.
+- Validated the updated Markdown structure, local links, code fences, and whitespace,
+  and checked the documented ports, health path, retention period, and alarm values
+  against the current CloudFormation template.
