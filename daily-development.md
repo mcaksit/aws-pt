@@ -607,6 +607,13 @@ tests. The same infrastructure can be recreated for the Wednesday, December 23,
 - Verified the deployed application through the ALB: Actuator returned `UP`, the
   OpenAPI document returned HTTP 200, and ECS reported desired/running/pending task
   counts of `1/1/0`.
+- Exercised the live API using synthetic identifiers and non-sensitive Phoenix-area
+  examples: created a `DRAFT v0`, edited it to `DRAFT v1`, submitted it as `OPEN v2`,
+  claimed it with an active assignment, and confirmed the final request state as
+  `ASSIGNED v3`.
+- Created a second synthetic `HEATING` request in `Tempe`, submitted it, and left it
+  in `OPEN` state so the bounded professional search can show one safe demonstration
+  result without exposing a real person or address.
 - Confirmed that CloudWatch receives container logs and limits the demo log group to
   one-day retention. Container Insights remained disabled to avoid unnecessary cost.
 - Reviewed the ECR basic scan instead of treating `Scan complete` as `no findings`.
