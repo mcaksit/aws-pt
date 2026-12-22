@@ -574,6 +574,60 @@ References:
 - [CloudFormation validation best practices](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/best-practices.html#validating-templates)
 - [CloudFormation pricing FAQ](https://aws.amazon.com/cloudformation/faqs/)
 
+#### 10. Approved Temporary Live AWS Demonstration
+
+After the zero-spend design and validation work was complete, a separate temporary
+deployment was explicitly approved for live demonstration evidence. The approval
+accepted the possibility of small AWS charges, limited the first run to a maximum
+of two hours, and required complete resource deletion after screenshots and smoke
+tests. The same infrastructure can be recreated for the Wednesday, December 23,
+2026 4:00 PM America/Phoenix presentation and removed immediately afterward.
+
+- Created the `home-service-registry-demo` CloudFormation stack in `us-west-2`.
+- Provisioned one private ECR repository with immutable tags, AES-256 encryption,
+  scan-on-push, and a lifecycle rule retaining only the three newest images.
+- Built the Java 21 Docker image, pushed the immutable `demo-c7f4ad2` tag, and kept
+  credentials and the account-specific repository URI out of Git and documentation.
+- Matched the Fargate runtime to the Apple Silicon build by declaring Linux ARM64
+  explicitly in the task definition.
+- Created the `home-service-application-demo` stack containing one VPC, two public
+  subnets, two database subnets, narrowly chained security groups, one ALB, one
+  ECS Fargate service, one private RDS PostgreSQL instance, one generated database
+  secret, short-retention CloudWatch logs, one dashboard, and one CPU alarm.
+- Passed the presenter's current public IPv4 address only as a deployment parameter
+  with a `/32` mask. The address was not committed, and the ALB did not accept
+  traffic from the rest of the internet.
+- Enabled Swagger/OpenAPI only for this temporary IP-restricted window. The template
+  still defaults to a fail-closed CIDR and disabled interactive documentation.
+- Kept RDS non-public, encrypted at rest, and reachable only from the application
+  security group on PostgreSQL port 5432.
+- Generated database credentials in Secrets Manager and injected them into ECS at
+  task startup. No password, access key, SSO token, or secret value entered source
+  control or an application log.
+- Verified the deployed application through the ALB: Actuator returned `UP`, the
+  OpenAPI document returned HTTP 200, and ECS reported desired/running/pending task
+  counts of `1/1/0`.
+- Confirmed that CloudWatch receives container logs and limits the demo log group to
+  one-day retention. Container Insights remained disabled to avoid unnecessary cost.
+- Reviewed the ECR basic scan instead of treating `Scan complete` as `no findings`.
+  The scan reported one critical record, `CVE-2026-4738`, against Alpine `zlib`
+  `1.3.2-r1`; ECR did not report a fixed package version at this checkpoint. This is
+  recorded as an open image-supply-chain finding to recheck after a fresh base-image
+  rebuild, not concealed as a successful security result.
+- Added beginner-oriented comments to both CloudFormation templates and Spring
+  property files explaining parameters, networking, security groups, ECR, ECS roles,
+  task definitions, Fargate, RDS, Secrets Manager, ALB, CloudWatch, local H2, Flyway,
+  runtime environment variables, and correlation-aware logging.
+- Added a beginner AWS vocabulary, architecture flow, screenshot/redaction checklist,
+  and deterministic cleanup order in `docs/aws-basics-and-demo-guide.md`.
+- Made ECR cleanup repeatable with `EmptyOnDelete: true`, allowing registry-stack
+  deletion to remove remaining demo images rather than failing on a non-empty repository.
+- Kept account IDs, personal email, public IP, Identity Center identifiers, private
+  portal URL, full ARNs, database endpoint, and secret values out of committed evidence.
+
+> Afternoon training notes for December 21 remain intentionally pending and will be
+> added below this morning/personal-development record when the training content arrives.
+
 ### Plan for Tuesday — Final Zero-Spend Verification and Presentation
 
 1. Run the full Java 21 Maven verification suite and record the final test count.
