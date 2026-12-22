@@ -627,6 +627,11 @@ tests. The same infrastructure can be recreated for the Wednesday, December 23,
   runtime environment variables, and correlation-aware logging.
 - Added a beginner AWS vocabulary, architecture flow, screenshot/redaction checklist,
   and deterministic cleanup order in `docs/aws-basics-and-demo-guide.md`.
+- Added `infra/README.md` as the end-to-end English AWS beginner runbook. It records
+  the journey from the first `aws login` Region prompt through budget safety, root
+  bootstrap boundaries, IAM Identity Center, SSO, MFA, the named CLI profile,
+  service vocabulary, zero-spend validation, approved deployment commands, evidence
+  capture, ordered deletion, inventory verification, and Wednesday redeployment.
 - Made ECR cleanup repeatable with `EmptyOnDelete: true`, allowing registry-stack
   deletion to remove remaining demo images rather than failing on a non-empty repository.
 - Kept account IDs, personal email, public IP, Identity Center identifiers, private
