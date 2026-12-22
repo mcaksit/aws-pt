@@ -7,6 +7,7 @@ A customer creates and edits a home-repair request, publishes it, and a professi
 - [System design and decision explanations](docs/system-design/README.md)
 - [Daily development log](daily-development.md)
 - [Learning resources](docs/README.md)
+- [Beginner AWS vocabulary and safe demo evidence guide](docs/aws-basics-and-demo-guide.md)
 
 ## Architecture
 
@@ -153,7 +154,7 @@ No production credential belongs in Git. On AWS, non-secret configuration belong
 
 ## AWS Infrastructure Stage
 
-The project uses a zero-spend validation mode by default. The production target still uses ECR, ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, and CloudWatch, but the repository does not claim that these billable resources currently exist.
+The project uses a zero-spend validation mode by default. The production target uses ECR, ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, and CloudWatch. On December 21, 2026, these resources were also created for one explicitly approved, IP-restricted, time-boxed demonstration. That temporary deployment is not the normal repository workflow and must be deleted after evidence capture; the same templates remain independently valid without deployment.
 
 Completed AWS and DevOps evidence includes:
 
