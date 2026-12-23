@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Retrieves one stable service-request resource for the API read model.
- * Authorization and role-based redaction will be added with the security increment.
+ * The web security boundary verifies the current customer's ownership before
+ * returning this representation outside the application.
  *
  * @author Mehmet Aksit
  * @since 2026-12-19

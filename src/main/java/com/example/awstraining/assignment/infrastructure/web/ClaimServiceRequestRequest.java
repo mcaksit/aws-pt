@@ -7,8 +7,8 @@ import java.util.UUID;
 
 /**
  * Defines the HTTP request body required to claim a service request.
- * The professional identifier will later come from the authenticated principal;
- * it remains explicit during the initial API phase so the workflow can be exercised.
+ * Local demos provide the professional identifier explicitly. In secure mode it
+ * must match the signed JWT subject, preventing one professional impersonating another.
  *
  * @author Mehmet Aksit
  * @since 2026-12-18

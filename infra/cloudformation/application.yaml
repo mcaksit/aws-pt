@@ -38,6 +38,14 @@ Parameters:
       - "true"
       - "false"
     Description: Enable Swagger and OpenAPI only for an IP-restricted demo window.
+  JwtIssuerUri:
+    Type: String
+    Description: HTTPS issuer URI of the OAuth2/OpenID Connect identity provider.
+    AllowedPattern: "https://.+"
+  JwtAudience:
+    Type: String
+    Description: Audience that must be present in access tokens issued for this API.
+    AllowedPattern: ".+"
   VpcCidr:
     Type: String
     Default: 10.42.0.0/16
@@ -380,6 +388,10 @@ Resources:
               Value: !Ref OpenApiEnabled
             - Name: SWAGGER_UI_ENABLED
               Value: !Ref OpenApiEnabled
+            - Name: JWT_ISSUER_URI
+              Value: !Ref JwtIssuerUri
+            - Name: JWT_AUDIENCE
+              Value: !Ref JwtAudience
           Secrets:
             # ECS resolves these two values from Secrets Manager at task start.
             # They are not printed in CloudFormation parameters or source files.

@@ -8,12 +8,15 @@ import com.example.awstraining.request.application.SubmitServiceRequestService;
 import com.example.awstraining.request.application.UpdateServiceRequestCommand;
 import com.example.awstraining.request.application.UpdateServiceRequestService;
 import com.example.awstraining.request.domain.ServiceRequest;
+import com.example.awstraining.identity.domain.UserRole;
+import com.example.awstraining.shared.infrastructure.security.CurrentActorAuthorization;
 import com.example.awstraining.shared.infrastructure.web.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +42,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/service-requests")
 @Tag(name = "Service Requests", description = "Customer repair-request lifecycle operations")
+@SecurityRequirement(name = "bearerAuth")
 public class ServiceRequestController {
 
     private final CreateServiceRequestService createService;
@@ -46,18 +50,21 @@ public class ServiceRequestController {
     private final UpdateServiceRequestService updateService;
     private final SubmitServiceRequestService submitService;
     private final SearchOpenServiceRequestsService searchService;
+    private final CurrentActorAuthorization actorAuthorization;
 
     public ServiceRequestController(
             CreateServiceRequestService createService,
             GetServiceRequestService getService,
             UpdateServiceRequestService updateService,
             SubmitServiceRequestService submitService,
-            SearchOpenServiceRequestsService searchService) {
+            SearchOpenServiceRequestsService searchService,
+            CurrentActorAuthorization actorAuthorization) {
         this.createService = createService;
         this.getService = getService;
         this.updateService = updateService;
         this.submitService = submitService;
         this.searchService = searchService;
+        this.actorAuthorization = actorAuthorization;
     }
 
     /**
@@ -77,7 +84,7 @@ public class ServiceRequestController {
     public ResponseEntity<ServiceRequestResponse> create(
             @Valid @RequestBody CreateServiceRequestRequest request) {
         ServiceRequest created = createService.create(new CreateServiceRequestCommand(
-                request.customerId(),
+                actorAuthorization.effectiveActorId(request.customerId(), UserRole.CUSTOMER),
                 request.category(),
                 request.description(),
                 request.area()));
@@ -91,7 +98,7 @@ public class ServiceRequestController {
      */
     @Operation(
             summary = "Get a service request",
-            description = "Returns one request by its stable identifier. Role-based field redaction will be added with authentication.")
+            description = "Returns one request by its stable identifier when the authenticated customer owns it or is an operations admin.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Service request returned successfully"),
             @ApiResponse(
@@ -105,7 +112,9 @@ public class ServiceRequestController {
     })
     @GetMapping("/{requestId}")
     public ResponseEntity<ServiceRequestResponse> get(@PathVariable UUID requestId) {
-        return ResponseEntity.ok(ServiceRequestResponse.from(getService.get(requestId)));
+        ServiceRequest request = getService.get(requestId);
+        actorAuthorization.requireCustomerOwnership(request);
+        return ResponseEntity.ok(ServiceRequestResponse.from(request));
     }
 
     /**
@@ -137,6 +146,7 @@ public class ServiceRequestController {
     public ResponseEntity<ServiceRequestResponse> update(
             @PathVariable UUID requestId,
             @Valid @RequestBody UpdateServiceRequestRequest request) {
+        actorAuthorization.requireCustomerOwnership(getService.get(requestId));
         ServiceRequest updated = updateService.update(new UpdateServiceRequestCommand(
                 requestId,
                 request.version(),
@@ -169,6 +179,7 @@ public class ServiceRequestController {
     })
     @PostMapping("/{requestId}/submission")
     public ResponseEntity<ServiceRequestResponse> submit(@PathVariable UUID requestId) {
+        actorAuthorization.requireCustomerOwnership(getService.get(requestId));
         return ResponseEntity.ok(ServiceRequestResponse.from(submitService.submit(requestId)));
     }
 

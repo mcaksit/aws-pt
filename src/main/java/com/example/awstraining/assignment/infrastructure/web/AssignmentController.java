@@ -3,6 +3,8 @@ package com.example.awstraining.assignment.infrastructure.web;
 import com.example.awstraining.assignment.application.ClaimServiceRequestCommand;
 import com.example.awstraining.assignment.application.ClaimServiceRequestService;
 import com.example.awstraining.assignment.domain.Assignment;
+import com.example.awstraining.identity.domain.UserRole;
+import com.example.awstraining.shared.infrastructure.security.CurrentActorAuthorization;
 import com.example.awstraining.shared.infrastructure.web.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -10,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -31,12 +34,17 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/service-requests")
 @Tag(name = "Assignments", description = "Concurrency-safe service-request ownership commands")
+@SecurityRequirement(name = "bearerAuth")
 public class AssignmentController {
 
     private final ClaimServiceRequestService claimService;
+    private final CurrentActorAuthorization actorAuthorization;
 
-    public AssignmentController(ClaimServiceRequestService claimService) {
+    public AssignmentController(
+            ClaimServiceRequestService claimService,
+            CurrentActorAuthorization actorAuthorization) {
         this.claimService = claimService;
+        this.actorAuthorization = actorAuthorization;
     }
 
     /**
@@ -71,7 +79,10 @@ public class AssignmentController {
             @PathVariable UUID requestId,
             @Valid @RequestBody ClaimServiceRequestRequest request) {
         Assignment assignment = claimService.claim(
-                new ClaimServiceRequestCommand(requestId, request.professionalId()));
+                new ClaimServiceRequestCommand(
+                        requestId,
+                        actorAuthorization.effectiveActorId(
+                                request.professionalId(), UserRole.SERVICE_PROFESSIONAL)));
 
         return ResponseEntity.ok(AssignmentResponse.from(assignment));
     }

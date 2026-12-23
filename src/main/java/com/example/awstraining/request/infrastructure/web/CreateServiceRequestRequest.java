@@ -10,7 +10,8 @@ import java.util.UUID;
 
 /**
  * Defines and validates the public input for creating a service-request draft.
- * The customer ID is temporary API input until authentication supplies the current principal.
+ * Local demos provide the customer ID explicitly. In secure mode it must match
+ * the signed JWT subject, preventing callers from creating work as another user.
  *
  * @author Mehmet Aksit
  * @since 2026-12-18

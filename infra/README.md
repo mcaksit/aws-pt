@@ -354,9 +354,17 @@ task doğrudan presenter IP'sine açılmaz; yalnızca ALB security group'tan tra
 
 IP kısıtlaması authentication değildir. Yalnızca hangi internet adresinin ALB'ye
 ulaşabileceğini sınırlar; uygulamanın karşısındaki gerçek kullanıcıyı tanımasını
-sağlamaz. Bu projede `customerId` ve `professionalId` hâlâ request içinden gelir.
-Gerçek public production yayını öncesinde OIDC/OAuth 2.0 tabanlı login, token
-doğrulama ve kaynak sahipliği authorization kuralları ayrıca uygulanmalıdır.
+sağlamaz. Bu nedenle production profili artık uygulamayı bir OAuth 2.0 Resource
+Server olarak çalıştırır. Identity provider tarafından imzalanan JWT'nin issuer,
+audience, süre ve imzası doğrulanır; `roles` claim'i `CUSTOMER`,
+`SERVICE_PROFESSIONAL` veya `OPERATIONS_ADMIN` yetkisine çevrilir.
+
+JWT'nin `sub` alanı platform kullanıcısının UUID'sidir. Secure modda request body
+içindeki `customerId` veya `professionalId` bu UUID ile aynı değilse uygulama `403`
+döner. Müşteri ayrıca yalnızca kendisine ait service request'i okuyabilir,
+değiştirebilir ve submit edebilir. Local eğitim profili token üretme zorunluluğu
+olmadan Swagger akışını gösterebilmek için bu kontrolleri kapalı tutar. Bu ayrım,
+local kullanım kolaylığını production güvenlik sınırıymış gibi göstermemeyi sağlar.
 
 Demo task'ları public subnet'te public IP ile dışarı erişim kazanır, fakat inbound
 security group doğrudan internet trafiğini engeller. Bu, NAT Gateway maliyetinden
@@ -922,6 +930,14 @@ Do not print or save this value in a committed file.
 
 ### 16.4 Create the application stack
 
+The application template expects an existing OAuth2/OpenID Connect identity
+provider. Keep its issuer and API audience outside the repository:
+
+```bash
+read -r -p "JWT issuer URI: " jwt_issuer_uri
+read -r -p "JWT audience: " jwt_audience
+```
+
 ```bash
 aws cloudformation deploy \
   --stack-name home-service-application-demo \
@@ -930,6 +946,8 @@ aws cloudformation deploy \
   --parameter-overrides \
     "ImageUri=$repository_uri:$image_tag" \
     "AllowedIngressCidr=$presenter_cidr" \
+    "JwtIssuerUri=$jwt_issuer_uri" \
+    "JwtAudience=$jwt_audience" \
     OpenApiEnabled=true \
     DesiredTaskCount=1 \
   --profile home-service \
@@ -949,6 +967,10 @@ The short demo intentionally uses:
 - disabled Container Insights;
 - one-day log retention;
 - IP-restricted HTTP and temporary Swagger access.
+
+Even during the IP-restricted demo, application API calls require an appropriate
+JWT when the `prod` profile is active. The IP rule and bearer token solve different
+problems: network reachability and user authorization.
 
 These are cost-conscious demo choices, not a production availability design.
 
@@ -1091,8 +1113,9 @@ For the Wednesday 4:00 PM America/Phoenix presentation:
 - Never interpret a completed vulnerability scan as a clean scan.
 - Never leave a live demo running because a budget alert is expected to stop it.
 - Prefer groups and least-privilege permission sets when the account gains more users.
-- Replace temporary HTTP with HTTPS, a domain, application authentication, private
-  tasks, controlled egress, backups, Multi-AZ, and deletion protection before any
+- Replace temporary HTTP with HTTPS and a domain; connect the configured JWT
+  resource server to the approved identity provider; add private tasks, controlled
+  egress, backups, Multi-AZ, and deletion protection before any
   long-lived production use.
 
 ## 22. Official References

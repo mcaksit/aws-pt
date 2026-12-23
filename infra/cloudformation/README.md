@@ -39,6 +39,7 @@ References:
 11. The demo design uses public IPs for Fargate egress while security groups prevent direct inbound access. This avoids a NAT gateway in a short learning deployment; a long-lived production system should evaluate private tasks with VPC endpoints or controlled NAT egress.
 12. Multi-AZ RDS, deletion protection, and backups are disabled only for the optional short-lived demo profile. A real production environment must reverse those choices after accepting the additional cost.
 13. The availability integration uses local mode for the one-container demo. The tested HTTP adapter remains available when a real provider URL exists.
+14. The production profile is an OAuth2 resource server. Deployment must supply an HTTPS identity-provider issuer and the API audience; the service validates bearer tokens and maps the `roles` claim before applying request-ownership checks.
 
 ## Zero-Spend Validation Steps
 

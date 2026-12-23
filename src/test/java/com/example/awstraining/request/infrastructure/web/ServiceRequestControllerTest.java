@@ -14,6 +14,8 @@ import com.example.awstraining.request.domain.ServiceCategory;
 import com.example.awstraining.request.domain.ServiceRequest;
 import com.example.awstraining.request.domain.ServiceRequestStatus;
 import com.example.awstraining.shared.infrastructure.web.GlobalApiExceptionHandler;
+import com.example.awstraining.shared.infrastructure.security.ApiSecurityConfiguration;
+import com.example.awstraining.shared.infrastructure.security.CurrentActorAuthorization;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -43,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @since 2026-12-18
  */
 @WebMvcTest(ServiceRequestController.class)
-@Import(GlobalApiExceptionHandler.class)
+@Import({GlobalApiExceptionHandler.class, ApiSecurityConfiguration.class, CurrentActorAuthorization.class})
 class ServiceRequestControllerTest {
 
     @Autowired
