@@ -10,6 +10,7 @@ A customer creates and edits a home-repair request, publishes it, and a professi
 - [Beginner AWS vocabulary and safe demo evidence guide](docs/aws-basics-and-demo-guide.md)
 - [AWS from-zero setup, deployment, and cleanup guide](infra/README.md)
 - [Redacted temporary AWS live-demo evidence](docs/aws-live-demo-evidence.md)
+- [English project and AWS live-demo presentation](docs/aws-live-demo-presentation.md)
 
 ## Architecture
 
@@ -232,3 +233,6 @@ and that the health check passed.
 
 The full evidence index, including CloudFormation, ECR, and private RDS validation,
 is available in [AWS live-demo evidence](docs/aws-live-demo-evidence.md).
+For a presentation-focused English explanation of the business flow, application
+design, AWS terminology, screenshots, and verified outcomes, see the
+[AWS live-demo presentation](docs/aws-live-demo-presentation.md).
