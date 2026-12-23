@@ -24,6 +24,7 @@ The professional-availability check is the deliberate external boundary. Local m
 - H2 for self-contained local development
 - PostgreSQL and Flyway for production persistence
 - Resilience4j for the HTTP integration boundary
+- Spring Security OAuth2 Resource Server with JWT role and ownership checks
 - springdoc-openapi and Swagger UI
 - JUnit, Spring Boot Test, MockMvc, and real concurrent integration tests
 - Docker and GitHub Actions
@@ -121,6 +122,7 @@ Availability is checked before the short database transaction begins. The reques
 ```
 
 The suite covers domain rules, application services, API validation and errors, JPA behavior, concurrent claims, HTTP retry/timeout/circuit-breaker behavior, correlation logging, health, and the Flyway schema.
+The current verified suite contains 76 tests with zero failures and zero errors.
 
 Create the deployable JAR:
 
@@ -139,7 +141,7 @@ The runtime image uses Java 21, contains only the packaged application, and runs
 
 ## Production Profile
 
-Activate the production profile with `SPRING_PROFILES_ACTIVE=prod`. The profile enables PostgreSQL/Flyway, validates the migrated schema against JPA entities, enables the HTTP availability adapter, and disables interactive API documentation unless explicitly requested.
+Activate the production profile with `SPRING_PROFILES_ACTIVE=prod`. The profile enables PostgreSQL/Flyway, validates the migrated schema against JPA entities, enables the HTTP availability adapter, requires signed OAuth2 bearer tokens, and disables interactive API documentation unless explicitly requested.
 
 Required runtime values:
 
@@ -149,6 +151,8 @@ Required runtime values:
 | `DB_USERNAME` | Database user |
 | `DB_PASSWORD` | Secret-injected database password |
 | `AVAILABILITY_BASE_URL` | URL of the availability provider |
+| `JWT_ISSUER_URI` | HTTPS issuer URI used to validate token origin and signature keys |
+| `JWT_AUDIENCE` | Audience required in access tokens issued for this API |
 
 Optional values include `DB_MAX_POOL_SIZE`, `DB_MIN_IDLE`, `DB_CONNECTION_TIMEOUT_MS`, `OPENAPI_ENABLED`, and `SWAGGER_UI_ENABLED`.
 
@@ -185,3 +189,46 @@ aws cloudformation validate-template \
 These commands validate templates; they do not create stacks. Do not run `create-stack`, `deploy`, ECR image push, or console resource creation without an explicit price review, approval, cleanup deadline, and post-cleanup inventory check.
 
 The detailed decisions, step-by-step validation flow, limitations, and future approval gate are documented in the [AWS infrastructure validation runbook](infra/cloudformation/README.md). The broader trade-offs and gap mapping are documented in the [system design](docs/system-design/README.md).
+
+## Project Screenshots
+
+These images show the temporary end-to-end demonstration. Account-specific URLs,
+account identifiers, ARNs, private endpoints, task IPs, and resource identifiers
+were redacted before the images were committed. The original raw captures are not
+tracked by Git.
+
+### REST API and workflow
+
+Swagger exposes the service-request lifecycle and the concurrency-safe claim command.
+
+![Redacted Swagger UI showing the Home Service Request API](docs/demo-assets/redacted/01-swagger-api-redacted.png)
+
+The open-work query returns a bounded summary projection and preserves a correlation
+ID for troubleshooting.
+
+![Swagger response for a successful open service-request search](docs/demo-assets/redacted/02-search-success.png)
+
+The same application health contract is used locally, by the container, and by the
+Application Load Balancer.
+
+![Application health response with liveness and readiness groups](docs/demo-assets/redacted/03-health-check.png)
+
+### AWS runtime evidence
+
+The ECS service maintained one healthy Fargate task during the approved time-boxed
+demo.
+
+![Redacted ECS service with one running task](docs/demo-assets/redacted/05-ecs-service-redacted.png)
+
+CloudWatch received correlated application logs from the ECS task and made them
+queryable without exposing request bodies or credentials.
+
+![Redacted CloudWatch Logs query for the application log group](docs/demo-assets/redacted/07-cloudwatch-logs-redacted.png)
+
+The target group confirmed that the ALB could reach the application on port 8080
+and that the health check passed.
+
+![Redacted ALB target group showing one healthy application target](docs/demo-assets/redacted/09-target-health-redacted.png)
+
+The full evidence index, including CloudFormation, ECR, and private RDS validation,
+is available in [AWS live-demo evidence](docs/aws-live-demo-evidence.md).

@@ -819,3 +819,18 @@ Finally, the application must determine the overall batch processing status (COM
 - Re-ran the complete JDK 21 test suite after the dependency overrides, confirmed
   the image runs as `uid=101(app)`, and verified that the container health endpoint
   returns `UP` with liveness and readiness groups.
+- Added a production-only OAuth2 Resource Server boundary using signed JWT bearer
+  tokens while preserving the token-free local Swagger training workflow.
+- Added role rules for customers, service professionals, and operations admins;
+  added JWT subject checks that reject body identity spoofing; and added ownership
+  checks so customers can access only their own service requests.
+- Added issuer and audience inputs to the ECS production configuration and
+  CloudFormation template without provisioning an identity provider or any AWS
+  resource.
+- Added six focused security integration tests covering anonymous health access,
+  API authentication, role authorization, actor-ID matching, and customer resource
+  ownership. The complete JDK 21 suite now contains 76 passing tests.
+- Added the public-safe Swagger, search, health, ECS, CloudWatch, and target-health
+  screenshots to the main project README. Kept the outdated ECR vulnerability
+  screenshot out of the overview so it does not imply the pre-remediation scan is
+  the current security result.
